@@ -67,3 +67,17 @@ Date format: YYYY-MM-DD.
 ## Remaining open items
 
 - **O2.** Which program and textbooks the school uses for grade 4 and grade 5 Ukrainian Language (the parent asks the class teacher). Not blocking for ARCH-01/02, but blocking for the first content-ingestion test.
+
+## Answers to ARCH-01 / ARCH-02 open questions (2026-12-18)
+
+| # | Question | Decision | Consequences |
+|---|---|---|---|
+| OQ-1 | Grade bands / pass threshold | Bands as proposed. **Task passes at ≥ 71 (grade 8)** | `grade_scale_version.pass_threshold_default = 71` |
+| OQ-2 | Mastery v1 | Accepted with **stricter MASTERED: ≥ 5 successes on ≥ 3 distinct days** | Calibrate after 4–6 pilot weeks |
+| OQ-3 | Supplement or main education | **Main education (сімейна форма навчання)** | Full-day availability. The planner must cover the whole program by year end (coverage tracking). New `planning.academic_calendar`. No school homework entry |
+| OQ-4 | Gating level | **PROFICIENT** | |
+| OQ-5 | Exam rework variants | **Fresh variant each rework** | |
+| OQ-6 | Document registry | **`platform.document`, `platform.document_version`** | Real FKs from curriculum and content |
+| OQ-7 | Conversation transcript retention | **30 days** | Mongo TTL index |
+| OQ-8 | Raw AI analysis retention | **Forever** | Grading audit and golden-set source |
+| OQ-9 | Window titles | **Hash only** | |
