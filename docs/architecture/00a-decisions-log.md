@@ -1,0 +1,69 @@
+# UATeacher — Decisions Log
+
+Answers to the open questions in [ARCH-00](00-requirements-analysis.md) §7, and decisions on the proposals in §6.
+Date format: YYYY-MM-DD.
+
+| # | Question | Decision | Date | Notes / consequences |
+|---|---|---|---|---|
+| Q-S1 | Supported grade range | **Grades 2–12** | 2026-12-18 | The domain model must support primary (2–4), basic (5–9) and profile (10–12) school. Curriculum frameworks are configured by data, not hard-coded. |
+| Q-S1b | Pilot student's grade | **Grade 4–5 (boundary)** | 2026-12-18 | The pilot covers the switch from primary to basic school. Two curriculum versions may be active for one student during the transition. |
+| Q-S2 | First vertical-slice subject | **Ukrainian Language** | 2026-12-18 | Reading and spelling are close to the speech pipeline. Strict grading needs deterministic spelling and grammar checks where possible. |
+| Q-S2b | MVP subjects | **Ukrainian Language, Mathematics, Я досліджую світ / Природничі науки, Reading / Literature** | 2026-12-18 | English is not in the MVP. |
+| Q-S3 | Source of competencies | **Official programs + textbooks** | 2026-12-18 | The parent uploads the Типова освітня програма or модельна навчальна програма (mon.gov.ua) and the textbooks. Programs define competencies; textbooks are mapped to them. Need a `DocumentType` with `PROGRAM` / `TEXTBOOK` / `WORKBOOK`. |
+| Q-S4 | Competency granularity | **One program outcome = one competency** | 2026-12-18 | Split only if clearly compound. Every competency is traceable to the official text (document, page, quote). |
+| Q-S5 | Formal grading scale | **Always 12-point** (all grades, including primary) | 2026-12-18 | Internally the rubric is 0–100, mapped to 1–12 by a configurable table. ⚠ This differs from the official primary NUS practice (verbal or level-based). It is a parent choice for this product, not an official grade. Reports should label it so. |
+| Q-C1 | Who validates extracted content | **Parent in a web console** | 2026-12-18 | AI pre-validation highlights low-confidence items. ⇒ **P3 (parent web console) is effectively accepted.** |
+| Q-C2 | Textbook visibility to student | **Visible** | 2026-12-18 | Lessons and tasks link to exact textbook pages. Needs a PDF page viewer in the student app. |
+| Q-A1 | Mastery model | **Deterministic weighted-evidence formula with decay** | 2026-12-18 | Versioned algorithm. `StudentCompetency` is a projection that can be rebuilt from append-only evidence. BKT or IRT later. |
+| Q-A2 | Prerequisite gating | **Strict + parent override (audited)** | 2026-12-18 | A gating override unblocks *access* to dependent work. It does not change mastery or grades. |
+| Q-A3 | Parent override of grades or task status | **No overrides** | 2026-12-18 | The AI evaluation is final within deterministic rules. A parent may only see the evaluation and its evidence. (Only a re-evaluation request is an open point, see T2.) |
+| Q-A4 | Rework limit | **Unlimited** | 2026-12-18 | See tension T1. |
+| Q-A5 | Missed deadline | **Flag OVERDUE + planner auto-reschedules + daily report** | 2026-12-18 | `overdue` is a flag, not a state. |
+| Q-A6 | Submission formats (MVP) | **Typed text, voice, photo of notebook, interactive widgets** | 2026-12-18 | ⚠ Scope increase: photo of handwritten work moves a §20 "future" item into the MVP. Needs vision OCR of a child's Ukrainian handwriting. Low-confidence photos trigger an automatic re-evaluation. |
+| Q-A7 | REVIEW → DONE | **Automatic if confidence ≥ threshold. Otherwise an independent re-evaluation. If still uncertain, the parent is notified (cannot change the grade)** | 2026-12-18 | Need an evaluation status of `INCONCLUSIVE` when the re-evaluation also falls below the threshold. See T2. |
+| Q-V1 | Voice processing | **Cloud STT and TTS acceptable** | 2026-12-18 | The child's audio goes to a third-party provider. Needs a provider DPA review, minimal metadata, and audio retention from Q-V3. Provider chosen in the speech spike. |
+| Q-V2 | Camera in MVP | **Presence + reading monitoring** | 2026-12-18 | ⚠ Scope increase. Video is processed **locally only** (spec §7.2: no video to the LLM). Clear on-screen indicator, parental consent record. |
+| Q-V3 | Media retention | **Raw audio and photos 30 days, then derived metrics only** | 2026-12-18 | Scheduled purge job in MinIO with an audit entry. |
+| Q-D1 | OS / DE | **Fedora 44, KDE Plasma, Wayland** | 2026-12-18 | Active window via KWin scripting or D-Bus. Process monitoring via `/proc` and cgroups (systemd user slices) as the primary signal. Packaging: RPM. |
+| Q-D2 | Student Linux account | **Dedicated, no sudo** | 2026-12-18 | Operational requirement documented. BIOS and boot-loader password recommended (live-USB bypass). |
+| Q-D3 | Browser control | **One managed browser. Other browsers blocked** | 2026-12-18 | |
+| Q-D4 | Managed browser / game detection | **Chromium (root-owned managed policies) + parent-maintained app list** | 2026-12-18 | No AI classification for enforcement. Usage log suggests candidates to the parent. Firefox must be blocked (it is the Fedora default). |
+| Q-D5 | Time limit reached during a lesson or exam | **Warnings at 15 and 5 min. The planner avoids crossing the boundary. Then auto-save and lock** | 2026-12-18 | |
+| Q-P1 | Parent web console | **Yes** (follows from Q-C1) | 2026-12-18 | P3 accepted. Shares the React codebase with the student app (role-based). |
+| Q-P2 | Multiple parents | **Equal rights, one approval, all parents notified** | 2026-12-18 | |
+| Q-P3 | Parent Assistant confirmations | **All write actions need Confirm / Cancel** | 2026-12-18 | |
+| Q-P4 | Language | **Ukrainian everywhere** (i18n-ready code) | 2026-12-18 | |
+| Q-X1 | Backend location | **Student PC, isolated system services under a separate root-owned user** | 2026-12-18 | ⚠ See tension T3. |
+| Q-X2 | Team | **Solo developer + Claude Code** | 2026-12-18 | Language choice is flexible. Docs and tasks must be small and self-contained for AI-assisted implementation. |
+
+## Proposals
+
+| # | Proposal | Decision | Notes |
+|---|---|---|---|
+| P1 | Postgres + MinIO only | **Rejected. Keep the spec stack: PostgreSQL + MongoDB + MinIO + RabbitMQ** | Mongo holds derived document and AI data only (never core entities). Postgres→Rabbit uses a transactional outbox. Consumers are idempotent (inbox / dedup table). |
+| P2 | Vertical slice first | **Accepted**: Ukrainian Language end to end, then Mathematics, Я досліджую світ / Природничі науки, Reading / Literature | |
+| P3 | Parent web console | **Accepted** (via Q-C1) | |
+| P4 | Rust root daemon + Tauri UI | **Accepted** | |
+| P5 | Extra task states | **Accepted: `CANCELLED` + `BLOCKED`** | |
+
+## Tensions raised by the answers (to resolve in ARCH-01)
+
+- **T1. Unlimited rework + no parent override.** A task the student cannot pass stays in REWORK indefinitely. Proposed handling (deterministic, no override needed): after N failed attempts (default 3), the system *keeps* the task open but automatically creates remedial tasks for the weak competencies, and may move the original to `BLOCKED` until the remedial competencies reach mastery. `CANCELLED` is used only for system replanning (e.g. curriculum change), never as a way out of a failing task.
+- **T2. "No overrides" vs. a wrong AI grade.** If the AI makes an obvious mistake, the parent has no remedy. Proposal: the parent can **request a re-evaluation** (new independent evaluation recorded, the original kept). The parent cannot set the grade.
+- **T3. Backend on the student PC.** Consequences:
+  - The trust boundary is the Linux user separation. All services (Postgres, Mongo, MinIO, RabbitMQ, backend) run as system services under dedicated users, bound to localhost or Unix sockets, with credentials readable only by root or service users. The student account must not be able to read DB files or the TOTP secret.
+  - "Offline" means *no internet*. The backend and policy engine still run, but Claude, cloud STT/TTS and Telegram are unavailable. Lessons degrade (queued evaluations), and emergency unlock uses offline TOTP.
+  - When the PC is off, there are no Telegram replies or reports. Parents can't query anything.
+  - Resource load: the full stack plus Chromium plus a local camera model on one PC. Hardware needs to be checked (RAM, CPU, GPU), see the open item below.
+  - Physical-access bypass (live USB, single-user boot) → BIOS password, GRUB password, and ideally disk encryption.
+  - Migration to a home server or VPS later must be possible (no assumptions that backend and agent share a host; the agent talks to the backend over authenticated HTTPS / mTLS even locally).
+- **T4. 12-point scale for grade 4.** Accepted as product behavior. Reports must say it is a UATeacher grade, not an official school grade.
+
+### Resolutions (2026-12-18)
+- **T1: accepted.** After 3 failed attempts: remedial tasks are created automatically for the weak competencies, the original moves to `BLOCKED`, and it reopens automatically once those competencies reach mastery. Attempts stay unlimited.
+- **T2: accepted.** A parent can request a re-evaluation. A new independent evaluation is recorded and the original is kept. The parent cannot set the grade. The student cannot request one.
+- **O1: resolved.** The student PC has 32 GB+ RAM. Running the full stack locally is feasible.
+
+## Remaining open items
+
+- **O2.** Which program and textbooks the school uses for grade 4 and grade 5 Ukrainian Language (the parent asks the class teacher). Not blocking for ARCH-01/02, but blocking for the first content-ingestion test.
