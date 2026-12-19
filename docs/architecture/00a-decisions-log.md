@@ -119,3 +119,10 @@ Date format: YYYY-MM-DD.
 | OQ-27 | Child's name in Telegram | **First name** | Full name and birth date never sent |
 | OQ-28 | Child transparency page | **Later** (after the pilot) | Camera indicator still required (Q-V2) |
 | OQ-29 | `DEVICE_MONITORING` revoked | **Unenroll the device after a warning** | Usage history kept |
+
+## Answers to ARCH-06 open questions (2026-12-19)
+
+| # | Question | Decision | Consequences |
+|---|---|---|---|
+| OQ-30 | Who gets the `ADMIN` role | **Every parent** | Equal rights (Q-P2) |
+| OQ-31 | Parents see answer keys and rubrics | **Yes, in the console** | Still never sent to the student API (T-08.1.3) |

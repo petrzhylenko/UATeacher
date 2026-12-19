@@ -443,7 +443,7 @@ The pipeline details depend on the SP-EXTRACT results.
 
 | Task | Description | Done when |
 |---|---|---|
-| T-04.6.1 | Page image API (presigned, short-lived) | Authorization test |
+| T-04.6.1 | Page image API, streamed by the backend (no presigned URLs, D-43) | Authorization test |
 | T-04.6.2 | Shared React page-viewer component (zoom, page navigation, highlight) | Component test |
 
 ---

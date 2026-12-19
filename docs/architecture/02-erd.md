@@ -153,6 +153,18 @@ platform.inbox_message                     -- idempotent consumption
   message_id      uuid NN
   processed_at    timestamptz NN
   PK (consumer, message_id)
+
+platform.idempotency_key                   -- HTTP Idempotency-Key replay store (ARCH-06 D-41)
+  actor_type      text NN
+  actor_id        text NN
+  key             uuid NN
+  endpoint        text NN                  -- method + route template
+  request_hash    char(64) NN              -- same key + different body → 409
+  response_status int NN
+  response_body   jsonb ?
+  created_at      timestamptz NN
+  PK (actor_type, actor_id, key)
+  INDEX (created_at)                       -- purge after 24 h
 ```
 
 **Decision:** the outbox can be implemented with Spring Modulith's event-publication registry plus RabbitMQ externalization, in which case its own table replaces `outbox_event`. The table above defines the required semantics either way.
