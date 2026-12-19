@@ -188,7 +188,7 @@ Each spike writes `docs/architecture/spikes/SP-<name>.md` with: question, method
 
 | Task | Description | Done when |
 |---|---|---|
-| T-01.2.1 | Dev compose with the 4 stores, health checks, and pinned image versions | `docker compose up` gets all 4 healthy |
+| T-01.2.1 | Stores compose file (`deploy/stores/compose.yaml`, used in dev and prod, D-25) with the 4 stores, health checks, images pinned by digest, ports on 127.0.0.1 only | `docker compose up` gets all 4 healthy |
 | T-01.2.2 | Flyway setup: one migration location per module schema (E1), schemas created, naming convention | Empty migrations run in order on a fresh DB |
 | T-01.2.3 | Shared Testcontainers test base (singleton containers) for Postgres, Mongo, MinIO and RabbitMQ | A sample integration test per store passes in CI |
 | T-01.2.4 | Configuration profiles (`dev`, `test`, `prod`). Secrets only from env or files, never in the repo | Startup fails clearly when a secret is missing |
@@ -228,7 +228,8 @@ Each spike writes `docs/architecture/spikes/SP-<name>.md` with: question, method
 
 | Task | Description | Done when |
 |---|---|---|
-| T-01.6.1 | MinIO client, buckets as in ARCH-02 §16, created at startup | Buckets exist (test) |
+| T-01.6.0 | Verify the MinIO community edition status (maintained? security fixes? image source). If unmaintained, pick Garage or SeaweedFS (P6, OQ-23) and record it in the decisions log | Decision recorded |
+| T-01.6.1 | S3 client (AWS SDK v2) against the chosen store, buckets as in ARCH-02 §16, created at startup | Buckets exist (test) |
 | T-01.6.2 | `platform.media_asset` migration + `MediaService` (put, get, presigned read, sha256, retention class) | Round-trip test |
 | T-01.6.3 | Purge job: delete expired objects, set `deleted_at`, write an audit entry | An expired asset is removed and audited (test) |
 
@@ -257,7 +258,7 @@ Each spike writes `docs/architecture/spikes/SP-<name>.md` with: question, method
 
 | Task | Description | Done when |
 |---|---|---|
-| T-02.2.1 | Session login (HttpOnly cookie, CSRF), logout, session timeout | Integration tests |
+| T-02.2.1 | Session login (HttpOnly cookie, CSRF), logout, session timeout. Two connectors: student app on 127.0.0.1:8080, parent console on 127.0.0.1:8081 (D-30); parent login only on 8081, student login only on 8080; parent login requires TOTP | Integration tests incl. wrong-connector rejection |
 | T-02.2.2 | Role authorization (`PARENT`, `STUDENT`, `ADMIN`), household scoping of every query | A cross-household access test fails as expected |
 | T-02.2.3 | Parent TOTP enrollment (secret encrypted at rest, QR code), used later for offline emergency unlock | TOTP verification test |
 | T-02.2.4 | Web: login page, role-based routing, "who am I" endpoint | Manual demo + component test |
@@ -727,9 +728,9 @@ Tasks for these stories are written at the start of each milestone (D-17).
 - S-17.10 Bypass test checklist (kill, another session, clock change, Firefox Flatpak, live USB guidance) run on the real PC.
 
 **E-19 Deployment & operations on the student PC (T3)**
-- S-19.1 Service users and systemd units for PostgreSQL, MongoDB, MinIO, RabbitMQ and the backend. Bound to localhost or Unix sockets. File permissions so the student account can read nothing.
+- S-19.1 Docker Engine + `uateacher-stores.service` (compose) for PostgreSQL, MongoDB, MinIO, RabbitMQ; service user and hardened unit for the backend; nftables rules (store, device-API and parent-console ports denied for the student UID); check that the student is not in the `docker` group. Bound to localhost or Unix sockets. File permissions so the student account can read nothing.
 - S-19.2 Secrets handling (root-only files or systemd credentials), key generation for policy signing and mTLS.
-- S-19.3 Backup and restore (Postgres dump, Mongo dump, MinIO mirror) to external storage, with a restore drill.
+- S-19.3 Backup and restore (Postgres dump, Mongo dump, object-store mirror), encrypted, **local only for now** (OQ-21), with a restore drill. Before the pilot: decide on an off-PC copy.
 - S-19.4 Upgrade procedure (Flyway migrations, agent and backend version compatibility).
 - S-19.5 Operational checklist: dedicated student account without sudo, BIOS and GRUB passwords, LUKS recommended, Firefox removed or blocked.
 - S-19.6 Monitoring: disk, memory, service health, alerts to parents through Telegram.

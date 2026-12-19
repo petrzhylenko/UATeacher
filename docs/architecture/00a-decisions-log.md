@@ -98,3 +98,13 @@ Date format: YYYY-MM-DD.
 
 ### New requirement (2026-12-19)
 - **R-NEW-1. Student onboarding flow.** The app is first started under the admin (parent) account. Its first step is a guided flow where the parent creates the student account and configures everything it needs (profile, credentials, enrollments, availability, consents, permissions; and in M2 the Linux student account, device and policies). See ARCH-03 S-02.5 and S-19.8.
+
+## Answers to ARCH-04 open questions (2026-12-19)
+
+| # | Question | Decision | Consequences |
+|---|---|---|---|
+| OQ-19 | Parent console access | **Student PC only** | No network-facing port. Parent console on 127.0.0.1:8081, student app on 127.0.0.1:8080; 8081 blocked for the student UID by nftables (D-30). Parent login requires TOTP. Parents away from the PC use Telegram |
+| OQ-20 | Development machine | **Separate machine** | The student PC only receives built RPMs |
+| OQ-21 | Backup target | **Local only for now** | Encrypted archives in `/var/lib/uateacher/backup`. ⚠ Disk failure loses all data. **Revisit before the pilot (M2 exit)** |
+| OQ-22 | Container runtime for the stores | **Docker** (not Podman) | Stores from one compose file (dev = prod), `uateacher-stores.service`. Student must never be in the `docker` group. SP-KDE verifies Docker's firewall rules don't bypass the `skuid` rules |
+| OQ-23 / P6 | Object storage | **P6 accepted:** MinIO behind the S3 API; verify its maintenance status in M0 (T-01.6.0), switch to Garage or SeaweedFS if unmaintained | Spec "MinIO" becomes "S3-compatible object storage (MinIO by default)" |
