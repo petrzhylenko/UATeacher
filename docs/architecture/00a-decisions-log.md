@@ -133,3 +133,10 @@ Date format: YYYY-MM-DD.
 |---|---|---|---|
 | OQ-32 | Notify parents about dead-lettered messages | **Yes, at most once a day** (Telegram, link to admin view) | |
 | OQ-33 / P8 | Planner requests task creation from work | **P8 accepted** | ARCH-01 §2.2: PLAN → WORK `requestTasks`. ARCH-03: T-08.3.4, T-15.2.6. ARCH-01 §13 marked as superseded in detail by ARCH-07 §7 |
+
+## Answers to ARCH-08 open questions (2026-12-19)
+
+| # | Question | Decision | Consequences |
+|---|---|---|---|
+| OQ-34 | Playwright in the pre-push hook | **No**, only in `./check --all` | Pre-push target < 8 min |
+| OQ-35 | Repository visibility | **Treat as public** | Never commit real student data (answers, voice, photos, names); real golden items in a git-ignored private folder (D-58) |
