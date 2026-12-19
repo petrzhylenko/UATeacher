@@ -1,0 +1,49 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:uateacher:spike:sp-extract:textbook-lessons:v0",
+  "title": "Textbook lesson proposals (SP-EXTRACT v0)",
+  "description": "competency_links items get an enum of the provided outcome ids at run time.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["lessons"],
+  "properties": {
+    "lessons": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["title", "pages", "materials", "competency_links", "issues", "confidence"],
+        "properties": {
+          "title": { "type": "string" },
+          "pages": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["first", "last"],
+            "properties": { "first": { "type": "integer" }, "last": { "type": "integer" } }
+          },
+          "materials": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["type", "number", "page", "summary_uk", "quote"],
+              "properties": {
+                "type": { "type": "string", "enum": ["THEORY", "EXERCISE", "READING_TEXT"] },
+                "number": { "type": "string" },
+                "page": { "type": "integer" },
+                "summary_uk": { "type": "string" },
+                "quote": { "type": "string" }
+              }
+            }
+          },
+          "competency_links": { "type": "array", "items": { "type": "string" } },
+          "issues": {
+            "type": "array",
+            "items": { "type": "string", "enum": ["CONTINUES_AFTER", "STARTS_BEFORE", "UNCLEAR_TEXT", "NO_FITTING_OUTCOME"] }
+          },
+          "confidence": { "type": "number" }
+        }
+      }
+    }
+  }
+}

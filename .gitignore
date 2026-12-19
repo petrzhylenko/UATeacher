@@ -10,6 +10,8 @@ answers.yaml
 !spikes/**/templates/*.template.yaml
 **/runs/
 *.private.*
+# Program/textbook PDFs (R15) belong in the private folder
+*.pdf
 
 # Editors / OS
 .idea/

@@ -1,0 +1,29 @@
+# SP-EXTRACT ground truth — TEMPLATE (T-00.1.2).
+# Copy to ~/.local/share/uateacher-private/sp-extract/labels.yaml and fill in by hand.
+#
+# program_outcomes: ~20 outcomes from the program pages in config.yaml, copied
+#   exactly as printed. Label ALL grade-4 outcomes on those pages: recall is
+#   measured against this list, so a skipped outcome counts as a model "false"
+#   finding.
+# textbook_lessons: ~3 lessons from the textbook pages in config.yaml.
+#   competency_links use ids from program_outcomes.
+#
+# Page transcription ground truth (for CER) is separate: after `sp_extract.py pages`,
+# correct pages/<doc>/pNNN.textlayer.txt (or the vision file) by hand and save it
+# as pages/<doc>/pNNN.gt.txt.
+
+program_outcomes:
+  - id: O01
+    page: 1
+    code: "[4 МОВ 1.1]"
+    node_path: ["Взаємодіємо усно", "Сприймання усної інформації"]
+    text: "сприймає монологічне і діалогічне мовлення, …"
+
+textbook_lessons:
+  - id: L01
+    title: "Ненаголошені [е], [и] в корені слова"
+    pages: { first: 1, last: 2 }
+    theory: 1            # number of THEORY blocks
+    exercises: ["1", "2", "3"]
+    reading_texts: 0
+    competency_links: [O01]
