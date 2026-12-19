@@ -1,0 +1,17 @@
+# Python (spikes)
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# Private data must never be in the repo (ARCH-08 D-58); it lives in
+# ~/.local/share/uateacher-private/. These patterns are a safety net.
+answers.yaml
+!spikes/**/templates/*.template.yaml
+**/runs/
+*.private.*
+
+# Editors / OS
+.idea/
+.vscode/
+.DS_Store

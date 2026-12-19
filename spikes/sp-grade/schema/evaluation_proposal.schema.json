@@ -1,0 +1,46 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:uateacher:spike:sp-grade:evaluation-proposal:v0",
+  "title": "EvaluationProposal (SP-GRADE v0)",
+  "description": "Shape of the model's structured output. sp_grade.py builds a per-task copy where criteria[].code and errors[].code are enums of that task's AI criteria and the error taxonomy. Numeric ranges and the verbatim-quote rule are checked in code (ARCH-01 §6.2 step 3), not by the schema.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["criteria", "errors", "demonstrates_understanding", "confidence", "recommended_next_action", "feedback_uk"],
+  "properties": {
+    "criteria": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["code", "points", "justification", "evidence_quotes"],
+        "properties": {
+          "code": { "type": "string" },
+          "points": { "type": "number" },
+          "justification": { "type": "string" },
+          "evidence_quotes": { "type": "array", "items": { "type": "string" } }
+        }
+      }
+    },
+    "errors": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["code", "quote", "correction", "explanation"],
+        "properties": {
+          "code": { "type": "string" },
+          "quote": { "type": "string" },
+          "correction": { "type": "string" },
+          "explanation": { "type": "string" }
+        }
+      }
+    },
+    "demonstrates_understanding": { "type": "boolean" },
+    "confidence": { "type": "number" },
+    "recommended_next_action": {
+      "type": "string",
+      "enum": ["ADVANCE", "PRACTICE_MORE", "REWORK", "REVIEW_THEORY", "REMEDIATE_PREREQUISITE"]
+    },
+    "feedback_uk": { "type": "string" }
+  }
+}

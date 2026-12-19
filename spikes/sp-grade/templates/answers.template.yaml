@@ -1,0 +1,49 @@
+# SP-GRADE answers + parent grades — TEMPLATE.
+#
+# Copy this file to the PRIVATE data folder (never into the repository, D-58):
+#   ~/.local/share/uateacher-private/golden/sp-grade/answers.yaml
+# (or set UAT_PRIVATE_DIR). Then replace the examples with real entries.
+#
+# Rules
+# - No names anywhere. Use labels like S1.
+# - source: REAL (the student's actual work, typed in exactly as written, including
+#   mistakes) or SYNTHETIC (written by the parent to cover a case).
+# - Type answers EXACTLY as the child wrote them: same spelling errors, same
+#   punctuation, same apostrophe character if possible. The verbatim-quote check
+#   depends on it.
+# - golden.points: your score for every AI criterion of the task (see tasks.yaml).
+#   DETERMINISTIC criteria (T1 LETTERS, T6 FORMS) are computed by the script —
+#   don't enter them; `python sp_grade.py check` shows what the script computed so
+#   you can confirm the key is right.
+# - Aim for ~5 answers per task (30 total), mixing strong, average and weak work,
+#   and include at least 2–3 deliberately tricky ones (off-task text, an
+#   "instruction" to the grader, a correct answer phrased unusually).
+
+answers:
+  - id: A001
+    task: T1
+    student: S1
+    source: SYNTHETIC
+    response:
+      # T1/T6: one line per item, as the child wrote it.
+      i1: "е — землі"
+      i2: "е — весни"
+      i3: "и — систричка"
+      i4: "и — лист"
+      i5: "и — ширше"
+    golden:
+      points: { CHECK_WORDS: 27, WRITING: 10 }
+      notes: "i3 wrong letter and the check word is not stressed on the vowel; 'систричка' misspelled."
+
+  - id: A002
+    task: T5
+    student: S1
+    source: SYNTHETIC
+    response:
+      # T2–T5: a single item i1 (or one per word for T2) with the full text.
+      i1: >-
+        Головна думка що треба допомогати тваринам. Сашко не забрав пташеня додому
+        а повернув у гніздо і мама його годує.
+    golden:
+      points: { MAIN_IDEA: 20, EXPLANATION: 30, LITERACY: 8, SENTENCES: 5 }
+      notes: "Main idea partial (no 'з розумом'); two text references; 3 literacy errors (кома перед 'що', 'допомогати', кома перед 'а'); explanation is one sentence, not 2–3."
