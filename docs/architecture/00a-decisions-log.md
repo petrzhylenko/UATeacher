@@ -81,3 +81,20 @@ Date format: YYYY-MM-DD.
 | OQ-7 | Conversation transcript retention | **30 days** | Mongo TTL index |
 | OQ-8 | Raw AI analysis retention | **Forever** | Grading audit and golden-set source |
 | OQ-9 | Window titles | **Hash only** | |
+
+## Answers to ARCH-03 open questions (2026-12-19)
+
+| # | Question | Decision | Consequences |
+|---|---|---|---|
+| OQ-10 | Build tool and Java version | **Gradle (Kotlin DSL), Java 25 LTS** | |
+| OQ-11 | Repository layout | **Monorepo** | backend, web, agent, contracts, deploy, spikes, docs in this repo |
+| OQ-12 | Ticket keys | **`UATCHR-NNNN` assigned when a task starts.** Commit format `[UATCHR-NNNN] T-NN.M.K <summary>` | ARCH-03 keeps stable `T-` IDs |
+| OQ-13 | CI host | **Local only for now** | T-01.1.4 becomes one local `check` command (backend + web) run by a pre-push git hook. Hosted CI later |
+| OQ-14 | Frontend libraries | **Vite + React + TypeScript, TanStack Query, Radix-based headless components, react-i18next** | |
+| OQ-15 | Architecture docs before M0 code | **All of ARCH-04 … ARCH-10 before any M0 code** | SP-GRADE and SP-KDE run before ARCH-09 and ARCH-10 (spikes are not production code). Process step 4 starts after all docs are approved |
+| OQ-16 | Milestone order | **As proposed: device control (M2) before voice (M3)** | D-18 accepted |
+| OQ-17 | M1 curriculum while O2 is open | **Hand-curated seed from the public grade 3–4 program** | Replaced or mapped once the school's program is known |
+| OQ-18 | "Admin account" in student onboarding | **Both:** install and first start under the Linux admin account; the wizard runs in the parent's app account; OS steps (Linux student user, device, policies) are done by the root daemon after parent confirmation | S-02.5 (app part, M1), S-19.8 (OS part, M2) |
+
+### New requirement (2026-12-19)
+- **R-NEW-1. Student onboarding flow.** The app is first started under the admin (parent) account. Its first step is a guided flow where the parent creates the student account and configures everything it needs (profile, credentials, enrollments, availability, consents, permissions; and in M2 the Linux student account, device and policies). See ARCH-03 S-02.5 and S-19.8.
