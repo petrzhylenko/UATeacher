@@ -934,8 +934,12 @@ ai.model_invocation                        -- traceability (X5), cost telemetry 
   agent text NN CHECK IN (CURRICULUM, ASSESSMENT, TEACHER, READING, PLANNER, PARENT_ASSISTANT)
   purpose text NN                            -- EXTRACT_COMPETENCIES, EVALUATE_ATTEMPT, GENERATE_ITEMS, HINT, ...
   provider text NN, model text NN, prompt_version text NN
-  input_tokens int ?, output_tokens int ?, cache_read_tokens int ?, cost_usd numeric(10,6) ?
+  prompt_hash text NN, schema_version text ?        -- P9 (ARCH-09 §4.2, §9)
+  served_model text ?                               -- P9: model that actually answered (refusal fallback)
+  effort text ?, attempt smallint NN DEFAULT 1, sample_index smallint ?   -- P9
+  input_tokens int ?, output_tokens int ?, cache_read_tokens int ?, cache_write_tokens int ?, cost_usd numeric(10,6) ?
   latency_ms int ?, status text NN CHECK IN (OK, ERROR, REFUSED, TIMEOUT, INVALID_OUTPUT)
+  stop_reason text ?, refusal_category text ?, provider_request_id text ?  -- P9
   related_entity_type text ?, related_entity_id uuid ?
   trace_ref text ?                           -- Mongo ai_analysis_results / ai_conversation_sessions
   created_at

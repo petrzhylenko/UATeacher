@@ -307,8 +307,8 @@ The **OS part** of this flow (creating the Linux student account, device enrollm
 
 | Task | Description | Done when |
 |---|---|---|
-| T-05.1.1 | Choose Spring AI or the Anthropic Java SDK (short ADR in the decisions log) | Decision recorded |
-| T-05.1.2 | `LlmPort` (text, structured output, vision input) + Claude adapter + fake adapter for tests | Contract tests with the fake. One manual live call |
+| T-05.1.1 | ~~Choose Spring AI or the Anthropic Java SDK~~ Decided: **Spring AI** (OQ-36, ARCH-09 D-68). Set up the Spring AI Anthropic starter with pinned model IDs in config | Config loads; one manual live call |
+| T-05.1.2 | `LlmPort` (text, structured output, vision input) + Claude adapter (Spring AI) + fake adapter for tests. **Feature check:** JSON-schema structured output, effort, cache breakpoints, image input, refusal stop reason + fallback, usage with cache tokens; gaps closed with the Anthropic Java SDK inside the adapter (D-68) | Contract tests with the fake. Feature check recorded in the decisions log |
 
 #### S-05.2 Model invocation log and prompt registry
 *Done when:* every LLM call is traceable (X5): model, prompt version, tokens, cost, latency, outcome.

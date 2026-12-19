@@ -140,3 +140,15 @@ Date format: YYYY-MM-DD.
 |---|---|---|---|
 | OQ-34 | Playwright in the pre-push hook | **No**, only in `./check --all` | Pre-push target < 8 min |
 | OQ-35 | Repository visibility | **Treat as public** | Never commit real student data (answers, voice, photos, names); real golden items in a git-ignored private folder (D-58) |
+
+## Answers to ARCH-09 open questions (2026-12-19, partial draft)
+
+| # | Question | Decision | Consequences |
+|---|---|---|---|
+| OQ-36 | LLM library for the backend | **Spring AI** inside the Claude adapter, behind `LlmPort` (D-68) | T-05.1.1 updated; T-05.1.2 adds a feature check (structured output, effort, caching, images, refusal/fallback, usage). A missing feature is closed with the Anthropic Java SDK for that call path inside the adapter |
+| OQ-37 | Retry after invalid AI output | **Retry once with the identical request**, no error feedback (D-61) | |
+| OQ-41 | Language of parent-visible AI justifications | **Ukrainian** (D-69) | Production evaluation prompt v1 differs from SP-GRADE v0 here |
+| OQ-39 | Batch API for non-urgent work | **Yes, only for nightly `SUMMARIZE_CONTEXT`** (D-70) | Not for extraction or evaluation |
+| P9 | Tracing columns on `ai.model_invocation` | **Accepted** | ARCH-02 updated: prompt_hash, schema_version, served_model, effort, attempt, sample_index, cache_write_tokens, stop_reason, refusal_category, provider_request_id |
+
+Still open in ARCH-09: OQ-38 (instruction language, after SP-GRADE), OQ-39b (fallback rule for evaluations, after SP-GRADE), OQ-40 (tutor streaming, M3).
