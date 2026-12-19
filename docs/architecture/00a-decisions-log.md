@@ -108,3 +108,14 @@ Date format: YYYY-MM-DD.
 | OQ-21 | Backup target | **Local only for now** | Encrypted archives in `/var/lib/uateacher/backup`. ⚠ Disk failure loses all data. **Revisit before the pilot (M2 exit)** |
 | OQ-22 | Container runtime for the stores | **Docker** (not Podman) | Stores from one compose file (dev = prod), `uateacher-stores.service`. Student must never be in the `docker` group. SP-KDE verifies Docker's firewall rules don't bypass the `skuid` rules |
 | OQ-23 / P6 | Object storage | **P6 accepted:** MinIO behind the S3 API; verify its maintenance status in M0 (T-01.6.0), switch to Garage or SeaweedFS if unmaintained | Spec "MinIO" becomes "S3-compatible object storage (MinIO by default)" |
+
+## Answers to ARCH-05 open questions (2026-12-19)
+
+| # | Question | Decision | Consequences |
+|---|---|---|---|
+| OQ-24 / P7 | Split parent write actions (Telegram vs console-only) | **P7 rejected:** every action available in Telegram with Confirm (spec as is) | Stolen-Telegram threat (TP3) stays Medium, accepted. Mitigations: Confirm, notify all parents, audit, daily report |
+| OQ-25 | Raw usage interval retention | **Forever** | |
+| OQ-26 | Data export / household erase | **Not now** | Required before any multi-family / SaaS use |
+| OQ-27 | Child's name in Telegram | **First name** | Full name and birth date never sent |
+| OQ-28 | Child transparency page | **Later** (after the pilot) | Camera indicator still required (Q-V2) |
+| OQ-29 | `DEVICE_MONITORING` revoked | **Unenroll the device after a warning** | Usage history kept |
