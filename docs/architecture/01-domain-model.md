@@ -123,7 +123,7 @@ KNOW      → CUR
 ASM       → CUR, KNOW(read), WORK(read)
 WORK      → CUR, CON(read), KNOW(read: gating)
 TUT       → CUR, CON(read), WORK(read)
-PLAN      → CUR, KNOW(read), WORK(read+command: reschedule deadline), DEV(read: limits), PROF(read)
+PLAN      → CUR, KNOW(read), WORK(read+command: reschedule deadline, requestTasks — P8, 2026-12-19), DEV(read: limits), PROF(read)
 DEV       → PROF(read: consent), IAM
 PAR       → all modules (read APIs + commands); nothing depends on PAR
 AI        → read APIs of all; issues commands only via owning module APIs
@@ -657,6 +657,8 @@ stateDiagram-v2
 ---
 
 ## 13. Domain events (catalog; payload contracts in ARCH-07)
+
+> **Superseded in detail by [ARCH-07](07-event-contracts.md) §7.** Names were normalized (`<module>.<aggregate>.<verb>`), `LearningTaskEvaluated` + `EvaluationCompleted` merged (D-48), and several entries became module-private jobs or synchronous calls (ARCH-07 §7.10). The table below is kept as the original catalog.
 
 | Event | Publisher | Main consumers |
 |---|---|---|

@@ -591,6 +591,7 @@ The pipeline details depend on the SP-EXTRACT results.
 | T-08.3.1 | Context pack builder: structural retrieval competency → materials (D-09) | Test |
 | T-08.3.2 | Task generation prompt v1 + schema + validator (item types, keys present for DETERMINISTIC, rubric exists) | Tests with the fake LLM + golden spot checks |
 | T-08.3.3 | Generation trace in Mongo, `origin` and `model_invocation_id` on the task | Test |
+| T-08.3.4 | `WORK.requestTasks(...)` command API (P8) → `work.task.generate` job; idempotent per (student, competencies, reason, deadline) | Tests |
 
 #### S-08.4 Attempts, hints, outcomes
 *Acceptance:* the student starts and submits attempts. Drafts autosave. Trainer hints are recorded and refused in Examiner mode (A5). The evaluation outcome drives REVIEW → DONE, REWORK or BLOCKED.
@@ -662,6 +663,7 @@ The pipeline details depend on the SP-EXTRACT results.
 | T-15.2.2 | Input gathering through module query APIs + `DeviceLimitsPort` with a default implementation | Tests |
 | T-15.2.3 | Greedy allocator: priorities, interleaving, breaks, window end (P1, P4) | Table tests + property tests (no overlap, no limit breach) |
 | T-15.2.4 | Task scheduling: BACKLOG → TO_DO through BC7 when scheduled and gating OK | Test |
+| T-15.2.6 | Task supply: when new material, gaps, decaying competencies or coverage need tasks that don't exist, call `WORK.requestTasks` (P8) | Tests |
 | T-15.2.5 | Missed items → `MISSED` + rescheduled item | Clock-controlled tests |
 
 #### S-15.3 Coverage and triggers

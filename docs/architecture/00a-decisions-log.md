@@ -126,3 +126,10 @@ Date format: YYYY-MM-DD.
 |---|---|---|---|
 | OQ-30 | Who gets the `ADMIN` role | **Every parent** | Equal rights (Q-P2) |
 | OQ-31 | Parents see answer keys and rubrics | **Yes, in the console** | Still never sent to the student API (T-08.1.3) |
+
+## Answers to ARCH-07 open questions (2026-12-19)
+
+| # | Question | Decision | Consequences |
+|---|---|---|---|
+| OQ-32 | Notify parents about dead-lettered messages | **Yes, at most once a day** (Telegram, link to admin view) | |
+| OQ-33 / P8 | Planner requests task creation from work | **P8 accepted** | ARCH-01 §2.2: PLAN → WORK `requestTasks`. ARCH-03: T-08.3.4, T-15.2.6. ARCH-01 §13 marked as superseded in detail by ARCH-07 §7 |
