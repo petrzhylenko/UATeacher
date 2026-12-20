@@ -1,0 +1,63 @@
+# SP-KDE disposable test VM: unattended Fedora 44 KDE Plasma install.
+# Filled in by sp-kde-vm.sh (@PARENT_HASH@, @STUDENT_HASH@). Do not use for anything but the spike.
+url --url=https://download.fedoraproject.org/pub/fedora/linux/releases/44/Everything/x86_64/os/
+repo --name=updates --mirrorlist=https://mirrors.fedoraproject.org/mirrorlist?repo=updates-released-f44&arch=x86_64
+
+text
+lang uk_UA.UTF-8 --addsupport=en_US.UTF-8
+keyboard --vckeymap=us --xlayouts='us','ua'
+timezone Europe/Kyiv --utc
+network --bootproto=dhcp --device=link --activate --hostname=sp-kde
+selinux --enforcing
+firstboot --disable
+
+rootpw --lock
+# uatparent = admin (wheel), uatstudent = no sudo (Q-D2). Same names as probes/lib.sh.
+user --name=uatparent --groups=wheel --gecos="UAT test parent" --iscrypted --password=@PARENT_HASH@
+user --name=uatstudent --gecos="UAT test student" --iscrypted --password=@STUDENT_HASH@
+
+# Fedora default layout (btrfs) on purpose: fanotify and mount behavior must match the real PC.
+zerombr
+clearpart --all --initlabel
+autopart
+bootloader --timeout=1
+
+%packages
+@^kde-desktop-environment
+# The KDE edition ships Firefox; keep it so K06/C14 see what a real install has.
+firefox
+# What setup-vm.sh installs
+chromium
+nftables
+moby-engine
+python3
+polkit
+jq
+curl
+policycoreutils-python-utils
+flatpak
+# VM integration
+spice-vdagent
+qemu-guest-agent
+%end
+
+%post --nochroot --log=/mnt/sysroot/root/ks-post-nochroot.log
+# Spike files were injected into the installer initrd as /sp-kde.tar.gz.
+tar -xzf /sp-kde.tar.gz -C /mnt/sysroot/opt
+%end
+
+%post --log=/root/ks-post.log
+# Same end state as setup-vm.sh, without its interactive passwd prompts.
+gpasswd -d uatstudent wheel 2>/dev/null || true
+gpasswd -d uatstudent docker 2>/dev/null || true
+chown -R root:root /opt/sp-kde
+chmod -R a+rX /opt/sp-kde
+mkdir -p /var/tmp/sp-kde-results
+chmod 1777 /var/tmp/sp-kde-results
+cp /opt/sp-kde/CHECKLIST.md /var/tmp/sp-kde-results/CHECKLIST.md
+chmod 666 /var/tmp/sp-kde-results/CHECKLIST.md
+systemctl enable docker
+systemctl set-default graphical.target
+%end
+
+reboot

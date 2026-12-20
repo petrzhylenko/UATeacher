@@ -27,7 +27,21 @@ Spike from [ARCH-03](../../docs/architecture/03-epics.md) (SP-KDE, R4). Timebox:
 
 ## Steps
 
-### 1. VM (you, ~45 min)
+### 1. VM — automated (recommended, ~30 min unattended)
+On a Fedora host with KVM, `vm/sp-kde-vm.sh` creates the VM in the libvirt **user session** (no root after the packages): unattended Fedora 44 KDE install from the Fedora mirror (`vm/ks.cfg.in`), users `uatparent` (wheel) and `uatstudent` (no sudo) with random passwords, the same packages and `/opt/sp-kde` as `setup-vm.sh`, results folder with `CHECKLIST.md`. Default btrfs layout on purpose (fanotify behavior must match the real PC).
+
+```bash
+sudo dnf install virt-install libvirt-daemon-kvm qemu-kvm virt-viewer guestfs-tools passt   # once
+vm/sp-kde-vm.sh create      # passwords → ~/.local/share/uateacher-spikes/sp-kde/credentials.txt
+vm/sp-kde-vm.sh viewer      # log in once as uatstudent (Plasma Wayland), log out
+vm/sp-kde-vm.sh snapshot    # sp-kde-clean; skip step 2 below, go to step 3
+# … step 3 (probes + checklist), then inside the VM: /opt/sp-kde/collect.sh
+vm/sp-kde-vm.sh results     # shuts the VM down, copies results to docs/architecture/spikes/sp-kde-results/
+vm/sp-kde-vm.sh restore     # or destroy
+```
+Root terminal in the VM: virt-viewer → Send key → Ctrl+Alt+F3, log in as `uatparent`, use `sudo` (K07 ends the student's Plasma session, so don't use a terminal inside it for root probes).
+
+### 1b. VM — manual (you, ~45 min)
 - Fedora 44 **KDE Plasma** edition ISO; 4 vCPU, 8 GB RAM, 40 GB disk, NAT network; USB passthrough if you want to do C13.
 - Install with default partitioning; create your own admin user as usual.
 - Copy this folder into the VM (e.g. `git clone` the repository, or a shared folder).
