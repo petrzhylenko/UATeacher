@@ -75,7 +75,7 @@ Principles:
 | API mocking | MSW with types from the generated OpenAPI | Screens without the backend | fast + full |
 | Accessibility | `vitest-axe` on key screens (task runner, board, map, wizard, review) | No serious axe violations | fast + full |
 | i18n | Missing-key test for the `uk` locale; lint rule against hardcoded UI strings | Q-P4 | fast + full |
-| Browser E2E | **Playwright** against a running backend with the fake LLM | Smoke flows: login (both roles), onboarding wizard, task runner submit → result, content review | `--all` (OQ-34) |
+| Browser E2E | **Playwright** against a running backend with the fake LLM | Smoke flows: login (both roles), onboarding wizard (fresh household → TOTP → one active and one pending subject → finish → student login → diagnostic only for the active subject, ARCH-11 §10), task runner submit → result, content review | `--all` (OQ-34) |
 
 ### 3.2 Desktop agent (M2; detailed in ARCH-10)
 - Rust unit tests and **proptest** for the policy engine (mode resolution, limits, grants, monotonic time).
@@ -160,6 +160,12 @@ For each AI output type (extraction proposal, evaluation proposal, generated tas
 - Tests that verify an ARCH-01/ARCH-02 invariant are tagged: `@Invariant("W3")`.
 - A test reads the invariant IDs from ARCH-01 and ARCH-02 (bold IDs like `**W3.**`, `**E7**`) and fails if an ID has no tagged test — once the module that owns it exists (a mapping of ID prefix → module, so M2 invariants don't fail M1 builds).
 - This keeps the docs and the tests in step: a new invariant in the docs needs a test; a removed one shows up as an orphan tag.
+
+### 9.1 Onboarding flow (ARCH-11 §10, added 2026-12-20)
+- **Unit:** step validators, transliteration table (incl. `ʼ`, `щ`, `ї`, `й` at word start), academic-year default around 1 August, availability overlap rules.
+- **Module integration:** run lifecycle (unique `IN_PROGRESS`, invalid → valid, discard clears data); finish creates everything in one transaction; **fault injection at each module during finish leaves no student, account, enrollment or outbox row**; username race → `USERNAME_TAKEN`; work, planning and assessment refuse pending enrollments.
+- **Contract:** JSON schemas of `profile.student.onboarded` v1 and the new `enrollment.changed` values.
+- **Security:** the student role cannot call `/onboarding*` or `/enrollments/{id}/start` (authorization matrix); the password hash never appears in a response, log line or audit row (log-capture test); finish and discard without step-up → `REAUTH_REQUIRED`.
 
 ---
 

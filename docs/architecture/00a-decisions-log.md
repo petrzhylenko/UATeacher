@@ -152,3 +152,21 @@ Date format: YYYY-MM-DD.
 | P9 | Tracing columns on `ai.model_invocation` | **Accepted** | ARCH-02 updated: prompt_hash, schema_version, served_model, effort, attempt, sample_index, cache_write_tokens, stop_reason, refusal_category, provider_request_id |
 
 Still open in ARCH-09: OQ-38 (instruction language, after SP-GRADE), OQ-39b (fallback rule for evaluations, after SP-GRADE), OQ-40 (tutor streaming, M3).
+
+## Answers to ARCH-11 open questions (2026-12-20)
+
+| # | Question | Decision | Consequences |
+|---|---|---|---|
+| OQ-42 | Enrollment when no curriculum is active yet | **Finish without content: pending enrollment** (`PENDING_CURRICULUM`, D-72) | ARCH-01 C2 and enrollment lifecycle; ARCH-02 `curriculum.enrollment` changed; T-03.4.3 |
+| OQ-43 | When the student account is created | **At finish, in one transaction** (D-71) | `profile.onboarding_run` holds drafts; `ONBOARDING_INCOMPLETE` kept only for M2 |
+| OQ-44 | Consents required to finish | **None in M1; `DEVICE_MONITORING` before the OS part** (D-74) | ARCH-05 §7.3, S-19.8 |
+| OQ-45 | Where the design lives | **New ARCH-11** (D-77) | ARCH-10 stays reserved for the agent |
+| OQ-46 | Student password policy | **≥ 8 chars, ≠ username, not a common password, no rotation** | T-02.5.2 |
+| OQ-47 | Automatic start of pending enrollments | **No, the parent confirms** | `POST /enrollments/{id}/start` |
+| OQ-48 | Abandoned drafts | **Banner after 30 days, no auto-delete** | T-02.5.6 |
+| OQ-49 | More than one student | **Out of MVP** | Run model allows it later |
+| OQ-50 | Linux password of the student account (M2) | **No secret in the provisioning command**; account created locked, parent sets the password locally | Input for ARCH-10 |
+| OQ-51 / P10 | Required data-processing notice in onboarding | **Accepted** (acknowledgement, not a consent; audited with text version) | ARCH-05 §7.2, §7.3 |
+| OQ-52 / P11 | Optional Telegram step in the wizard | **Accepted**, skippable | T-02.5.5 |
+
+Other consequences: diagnostics start only from `curriculum.enrollment.changed (STARTED)` (D-73); `profile.student.onboarded` payload changed; SSE `onboarding.updated`. Changes CH-11.1…CH-11.7 applied to ARCH-01/02/03/05/06/07/08.

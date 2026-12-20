@@ -161,11 +161,11 @@ classDiagram
 **Aggregates**
 - **CurriculumVersion** (root) contains its CurriculumSubjects, Nodes and Competencies. It is edited only in `DRAFT`, which is filled from approved content proposals (BC4) or by hand. Once `ACTIVE` it is **immutable**. A correction means a new version plus a CompetencyMapping.
 - **CompetencyDependency** is its own small aggregate (it can span versions and subjects).
-- **Enrollment** (root): the parent's explicit curriculum choice per student and subject.
+- **Enrollment** (root): the parent's explicit curriculum choice per student and subject. Lifecycle `PENDING_CURRICULUM → ACTIVE → PAUSED | COMPLETED` (ARCH-11 §4.3, D-72): a pending enrollment knows the subject and grade but has no curriculum version yet; the parent starts it by choosing a version. Nothing downstream (board, plan, diagnostic) exists for a pending enrollment.
 
 ### 3.2 Invariants
 - **C1.** A curriculum version is never auto-selected. An Enrollment is created only by a `PARENT` actor (spec §2.2).
-- **C2.** At most one `ACTIVE` enrollment per (student, subject). Grade 4→5 (Q-S1b): the grade 4 enrollment becomes `COMPLETED` and its competencies stay valid as **prerequisites** of grade 5 competencies.
+- **C2.** At most one `PENDING_CURRICULUM` or `ACTIVE` enrollment per (student, subject). Grade 4→5 (Q-S1b): the grade 4 enrollment becomes `COMPLETED` and its competencies stay valid as **prerequisites** of grade 5 competencies.
 - **C3.** Every competency has a `sourceRef` (document version, page, verbatim quote from the program). No source, no activation. This guards against invented requirements (§4.2).
 - **C4.** The dependency graph over all competencies with status `ACTIVE` is a **DAG**. Adding an edge that creates a cycle is rejected (checked in code with a recursive query on insert).
 - **C5.** Dependencies may cross versions and subjects (e.g. grade 5 `UKR_LANGUAGE` → grade 4 `UKR_LANGUAGE`, `NATURAL_SCIENCES` → `MATH`).
@@ -636,7 +636,8 @@ stateDiagram-v2
   - `ChannelBinding` (Telegram user ID ↔ parent account, verified by a one-time pairing code).
   - All parents have equal rights, any one approval is enough, and all are notified (Q-P2).
 - **BC2:**
-  - `Student`: name, birth date, current grade.
+  - `Student`: name, birth date, current grade. Created only by a parent through the onboarding flow (ARCH-11), together with the student's login, in one transaction.
+  - `OnboardingRun`: the wizard's draft and progress per household (ARCH-11 §4.1); it owns no domain data after completion.
   - `StudentProfile`: availability windows, daily workload caps per subject, preferences.
   - `Consent`: type `DEVICE_MONITORING`, `MICROPHONE`, `CLOUD_SPEECH`, `CAMERA_PRESENCE`, `CAMERA_READING`, or `MEDIA_RETENTION`; the parent who granted it; when it was granted and revoked; the consent text version. Every sensor feature checks for an active consent before it starts.
 

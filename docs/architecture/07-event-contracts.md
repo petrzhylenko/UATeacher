@@ -135,7 +135,7 @@ Notation: `[]` list; `?` optional. "C" = consumers with what they do. All payloa
 
 | Type (v1) | Producer | Payload | Consumers | M |
 |---|---|---|---|---|
-| `profile.student.onboarded` | profile | `studentId`, `grade`, `subjectCodes[]` | **assessment**: start diagnostics per enrolled subject · **planning**: enable planning · **comms**: notify parents | M1 |
+| `profile.student.onboarded` | profile | `studentId`, `grade`, `activeEnrollmentIds[]`, `pendingSubjectCodes[]` | **planning**: enable planning (plans per enrollment come from `enrollment.changed`) · **comms**: notify parents. Assessment does **not** consume it: diagnostics start only from `enrollment.changed (STARTED)` (D-73) | M1 |
 | `profile.consent.granted` | profile | `studentId`, `consentId`, `consentType`, `textVersion` | **device**: enable features · **tutoring**: enable voice/camera | M1 |
 | `profile.consent.revoked` | profile | `studentId`, `consentId`, `consentType` | **device**: `DEVICE_MONITORING` → start unenroll flow (OQ-29) · **tutoring**: stop sensor features · **comms**: notify all parents | M1 |
 
@@ -144,7 +144,7 @@ Notation: `[]` list; `?` optional. "C" = consumers with what they do. All payloa
 | Type (v1) | Producer | Payload | Consumers | M |
 |---|---|---|---|---|
 | `curriculum.version.activated` | curriculum | `curriculumVersionId`, `curriculumId`, `subjectCodes[]`, `gradeFrom`, `gradeTo` | **knowledge**: register competencies for projections · **planning**: replan affected students | M1 |
-| `curriculum.enrollment.changed` | curriculum | `enrollmentId`, `studentId`, `subjectCode`, `curriculumVersionId`, `grade`, `change` (`STARTED`, `ENDED`) | **work**: create or freeze the subject board (§7.1 of ARCH-01) · **assessment**: diagnostic needed on `STARTED` · **planning**: replan · **knowledge**: include subject in the map | M1 |
+| `curriculum.enrollment.changed` | curriculum | `enrollmentId`, `studentId`, `subjectCode`, `curriculumVersionId`, `grade`, `change` (`PENDING_CREATED`, `PENDING_CANCELLED`, `STARTED`, `ENDED`); `curriculumVersionId` omitted for `PENDING_*` (ARCH-11 §7) | **work**: create or freeze the subject board on `STARTED`/`ENDED` (§7.1 of ARCH-01), ignores `PENDING_*` · **assessment**: diagnostic needed on `STARTED` · **planning**: replan · **knowledge**: include subject in the map (planning and knowledge act only on `STARTED`/`ENDED`) | M1 |
 | `curriculum.mapping.approved` | curriculum | `fromVersionId`, `toVersionId`, `mappingCount` | **knowledge**: rebuild projections with EQUIVALENT lineage · **planning**: replan | M6 |
 
 ### 7.3 Content (BC4)
@@ -270,6 +270,8 @@ Scheduled triggers (nightly planner, decay, overdue check, reports, purge) are S
 | ID | Change | Why |
 |---|---|---|
 | **P8** — **accepted 2026-12-19 (OQ-33)**; ARCH-01 §2.2 updated | **Allow planning to ask work to create tasks**: add `WORK.requestTasks(studentId, competencyIds[], taskType, mode, deadline?, reason)` to the PLAN → WORK commands in ARCH-01 §2.2 (today only "reschedule deadline"). Work owns creation (generation, validation, freezing); planning only says *what is needed and by when*. | ARCH-01 says tasks are created with origin `PLANNER`, but the allowed dependencies give planning no way to ask for them. Without this, nobody creates tasks for new material, reviews of decaying competencies, or program coverage. |
+
+**2026-12-20, from ARCH-11 (CH-11.5):** `profile.student.onboarded` payload and consumers changed (§7.1); `curriculum.enrollment.changed` gained `PENDING_CREATED` / `PENDING_CANCELLED` (§7.2). Both are M1 contracts that were not implemented yet, so they stay v1.
 
 D-48 and D-53 also refine ARCH-01 §13 (names and merges listed in §7.10). They don't change behavior, only how it is wired.
 

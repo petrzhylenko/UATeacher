@@ -32,6 +32,7 @@ Notation in table listings: `PK` primary key, `FK→` foreign key, `U` unique, `
 | Student | `profile.student` | |
 | Parent | `iam.parent` (+ `iam.user_account`) | Login is separate from the person |
 | StudentProfile | `profile.student_profile`, `profile.availability_window` | |
+| OnboardingRun *(added, ARCH-11)* | `profile.onboarding_run` | Wizard draft and progress |
 | Curriculum, CurriculumVersion | `curriculum.curriculum`, `curriculum.curriculum_version` | |
 | Subject | `curriculum.subject` (global catalog) + `curriculum.curriculum_subject` | |
 | Section, Topic, Subtopic | `curriculum.curriculum_node` (`node_type`) | D-01 |
@@ -125,7 +126,9 @@ platform.audit_log                         -- append-only (E7)
   occurred_at     timestamptz NN
   actor_type      text NN CHECK IN (STUDENT, PARENT, SYSTEM, AI_AGENT, DEVICE, ADMIN)
   actor_id        text ?                   -- user id / agent name / device id
-  action          text NN                  -- e.g. POLICY_PUBLISHED, EMERGENCY_UNLOCK_USED, GATING_OVERRIDE_CREATED
+  action          text NN                  -- e.g. POLICY_PUBLISHED, EMERGENCY_UNLOCK_USED, GATING_OVERRIDE_CREATED,
+                                           -- ONBOARDING_STARTED/STEP_SAVED/DISCARDED/COMPLETED, DATA_NOTICE_ACKNOWLEDGED (ARCH-11 §5.3;
+                                           -- step saves record step key and status only, never field values)
   entity_type     text NN
   entity_id       uuid ?
   details         jsonb NN DEFAULT '{}'    -- before/after or parameters
@@ -185,6 +188,8 @@ erDiagram
   STUDENT ||--o{ AVAILABILITY_WINDOW : ""
   STUDENT ||--o{ CONSENT : ""
   PARENT ||--o{ CONSENT : grants
+  HOUSEHOLD ||--o{ ONBOARDING_RUN : ""
+  ONBOARDING_RUN |o--o| STUDENT : "creates"
 ```
 
 ```
@@ -240,6 +245,18 @@ profile.consent
   consent_text_version text NN
   granted_at timestamptz NN, revoked_at timestamptz ?
   UNIQUE (student_id, consent_type) WHERE revoked_at IS NULL
+
+profile.onboarding_run                     -- ARCH-11 §5.1: one row per wizard run
+  id uuid PK, household_id FK→iam.household NN
+  status       text NN CHECK IN (IN_PROGRESS, COMPLETED, DISCARDED)
+  steps        jsonb NN DEFAULT '{}'      -- {stepKey: {status, data, savedAt, savedByParentId}}; JSON schema per step;
+                                          -- CREDENTIALS holds username + Argon2id hash only; cleared at COMPLETED/DISCARDED
+  student_id   uuid ? FK→profile.student  -- set at COMPLETED
+  started_by_parent_id uuid NN, completed_by_parent_id uuid ?
+  started_at timestamptz NN, completed_at timestamptz ?, discarded_at timestamptz ?
+  created_at, updated_at, version
+  UNIQUE (household_id) WHERE status = 'IN_PROGRESS'
+  CHECK (status <> 'COMPLETED' OR student_id IS NOT NULL)
 ```
 
 ---
@@ -331,12 +348,15 @@ curriculum.competency_mapping
 
 curriculum.enrollment
   id uuid PK, household_id FK NN, student_id FK→profile.student NN
-  curriculum_subject_id FK NN, subject_id FK NN (denormalized for the unique index)
+  curriculum_subject_id FK ?                 -- null only while PENDING_CURRICULUM (ARCH-11, D-72)
+  subject_id FK NN (denormalized for the unique index; known even while pending)
   grade smallint NN, academic_year text NN   -- "2026/2027"
-  status text NN CHECK IN (ACTIVE, PAUSED, COMPLETED)
+  status text NN CHECK IN (PENDING_CURRICULUM, ACTIVE, PAUSED, COMPLETED)
+  CHECK (status = 'PENDING_CURRICULUM' OR curriculum_subject_id IS NOT NULL)
   textbook_document_id uuid ?                -- chosen textbook (platform.document; FK allowed)
   selected_by_parent_id uuid NN, started_on date NN, ended_on date ?
-  UNIQUE (student_id, subject_id) WHERE status = 'ACTIVE'   -- C2
+  UNIQUE (student_id, subject_id) WHERE status IN ('PENDING_CURRICULUM', 'ACTIVE')   -- C2
+  -- Downstream rows (boards, plans, diagnostic sessions) may reference only ACTIVE enrollments (service check)
 ```
 
 **Note E2\*: Document registry (decided, OQ-6).** Content (BC4) depends on Curriculum, but a competency needs its source document (C3). To keep FKs one-way, `document` and `document_version` live in the shared **`platform`** schema as a document registry. BC4 writes them (upload, status), and both BC3 and BC4 reference them with real FKs. Extraction runs, proposals and materials stay in `content`.

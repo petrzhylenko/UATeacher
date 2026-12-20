@@ -89,7 +89,7 @@ RFC 9457 `application/problem+json`, with a stable machine `code`:
 | 401 | Not logged in / session expired |
 | 403 | Logged in but not allowed; `REAUTH_REQUIRED` for step-up (§4.2); `CONSENT_REQUIRED` for sensor features |
 | 404 | Not found, or not visible to this household/role/connector |
-| 409 | Domain rule violated (`TASK_TRANSITION_NOT_ALLOWED`, `CURRICULUM_VERSION_IMMUTABLE`, `DAG_CYCLE`, `RE_EVALUATION_LIMIT_REACHED`, …) |
+| 409 | Domain rule violated (`TASK_TRANSITION_NOT_ALLOWED`, `CURRICULUM_VERSION_IMMUTABLE`, `DAG_CYCLE`, `RE_EVALUATION_LIMIT_REACHED`, onboarding codes in ARCH-11 §6.3, …) |
 | 412 / 428 | ETag mismatch / `If-Match` missing (§3.7) |
 | 413 / 415 | Upload too large / wrong type |
 | 422 | Not used (409 or 400 instead, one convention) |
@@ -115,7 +115,7 @@ RFC 9457 `application/problem+json`, with a stable machine `code`:
 - One **Server-Sent Events** stream per session: `GET /api/student/events`, `GET /api/parent/events`.
 - Events are small notifications with IDs, not data: `{ "type": "evaluation.completed", "attemptId": "…" }`. The client refetches the resource (TanStack Query invalidation).
 - Student event types (M1): `evaluation.completed`, `evaluation.inconclusive`, `task.statusChanged`, `schedule.updated`, `session.lockImminent` (M2: the agent reported a coming lock; the client saves drafts immediately, S-17.8).
-- Parent event types (M1): `document.statusChanged`, `proposals.ready`, `evaluation.inconclusive`, `plan.updated`, `onboarding.stepCompleted`; M2 adds `emergency.requested`, `device.tamper`.
+- Parent event types (M1): `document.statusChanged`, `proposals.ready`, `evaluation.inconclusive`, `plan.updated`, `onboarding.updated` (`{ runId, version }`, ARCH-11 §6.4); M2 adds `emergency.requested`, `device.tamper`.
 - Reconnect with `Last-Event-ID`; missed events within 10 minutes are replayed, otherwise the client refetches all.
 - WebSocket is not used in M1/M2. The voice loop (M3) decides in SP-SPEECH whether it needs a bidirectional stream.
 
@@ -150,7 +150,7 @@ POST /api/student/auth/logout                                → 204
 GET  /api/student/me                                          → { studentId, firstName, grade, timezone, locale, features }
 ```
 - CSRF: the server sets an `XSRF-TOKEN` cookie; the client echoes it as `X-XSRF-TOKEN` on unsafe methods.
-- Blocked until onboarding is complete (S-02.5): login returns `403 ONBOARDING_INCOMPLETE`.
+- A student exists only after onboarding finishes (ARCH-11, D-71). `403 ONBOARDING_INCOMPLETE` is kept for M2: when the console setting "allow the app before device setup is done" is off and the OS part (S-19.8) is not finished (ARCH-11 §8.3).
 
 ### 4.2 Parent (connector 8081)
 ```
@@ -216,9 +216,13 @@ Prefix `/api/parent` unless noted. 🔒 = step-up re-authentication required (D-
 | GET | `/me` | Session info | M0 |
 | POST | `/me/totp/setup` · `/me/totp/confirm` | TOTP enrollment (QR, confirm with first code) | M0 |
 | GET · POST | `/parents` | List parents · invite another parent 🔒 (equal rights, Q-P2) | M1 |
-| GET | `/onboarding` | Wizard state and current step | M1 |
-| PUT | `/onboarding/steps/{step}` | Save step data (`If-Match`) | M1 |
-| POST | `/onboarding/complete` | Finish: validates all steps, publishes `StudentOnboarded` | M1 |
+| GET | `/onboarding` | Current run, step statuses and data (never the password hash: `passwordSet`), `allowedActions`; creates the run on first call; `404 ONBOARDING_NOT_AVAILABLE` if a student exists (ARCH-11 §6) | M1 |
+| PUT | `/onboarding/steps/{stepKey}` | Save one step's draft (`If-Match`); invalid data is saved with status `INVALID` and `errors[]` (D-76) | M1 |
+| POST | `/onboarding/steps/{stepKey}/skip` | Skip an optional step (`NOTIFICATIONS`) | M1 |
+| GET | `/onboarding/suggestions/username?firstName=` | Transliterated username suggestion + availability | M1 |
+| GET | `/onboarding/options/subjects?grade=` | MVP subjects with active versions and textbooks | M1 |
+| POST | `/onboarding/complete` | Finish 🔒 (`If-Match`): re-validates all steps, creates everything in one transaction, publishes `profile.student.onboarded`; `409 ONBOARDING_STEPS_INVALID` on failure | M1 |
+| DELETE | `/onboarding` | Discard the run 🔒; clears the draft | M1 |
 | GET | `/students` | Students of the household (one in the MVP) | M1 |
 | GET · PUT | `/students/{id}/profile` | Profile, grade | M1 |
 | PUT | `/students/{id}/credentials` | Reset the student's password 🔒 | M1 |
@@ -239,8 +243,9 @@ Prefix `/api/parent` unless noted. 🔒 = step-up re-authentication required (D-
 | POST · PATCH · DELETE | `/curriculum-nodes/{nodeId}/competencies`, `/competencies/{id}` | Edit competencies (DRAFT only) | M1 |
 | POST · DELETE | `/competencies/{id}/dependencies`, `/competency-dependencies/{id}` | Edit the DAG; cycles → `409 DAG_CYCLE` | M1 |
 | POST | `/curriculum-versions/{id}/activate` | Validate and activate | M1 |
-| GET · POST | `/students/{id}/enrollments` | Enrollments · enroll | M1 |
-| POST | `/enrollments/{id}/end` | End an enrollment | M1 |
+| GET · POST | `/students/{id}/enrollments` | Enrollments · enroll (with a version → `ACTIVE`; without → `PENDING_CURRICULUM`, ARCH-11 §3.3) | M1 |
+| POST | `/enrollments/{id}/start` | Start a pending enrollment with `curriculumVersionId`, optional `textbookDocumentId`; never automatic (OQ-47); `409 ENROLLMENT_NOT_PENDING`, `409 CURRICULUM_VERSION_NOT_ACTIVE` | M1 |
+| POST | `/enrollments/{id}/end` | End an enrollment (a pending one is cancelled) | M1 |
 | GET · POST | `/curriculum-versions/{id}/mappings` | Competency mapping between versions | M6 |
 
 ### 6.3 Documents and content review
@@ -345,6 +350,7 @@ Versioning: `/device/v1` changes only additively; a breaking change is `/device/
 
 - **ARCH-03 T-04.6.1** said "page image API (presigned, short-lived)". Because of D-27 (object store blocked for the student UID) and D-43, page images are **streamed by the backend**. T-04.6.1 is updated accordingly.
 - `platform.idempotency_key` is a new table, added to ARCH-02 §4. Same key with a different request body → `409 IDEMPOTENCY_KEY_REUSED`. Purged after 24 h.
+- **2026-12-20, from ARCH-11 (CH-11.4):** onboarding endpoints in §6.1, pending-enrollment start in §6.2, `ONBOARDING_INCOMPLETE` narrowed in §4.1, SSE `onboarding.stepCompleted` renamed `onboarding.updated` in §3.9. New error codes: `ONBOARDING_NOT_AVAILABLE`, `ONBOARDING_NOT_IN_PROGRESS`, `ONBOARDING_STEPS_INVALID`, `USERNAME_TAKEN`, `ENROLLMENT_NOT_PENDING`, `CURRICULUM_VERSION_NOT_ACTIVE` (ARCH-11 §6.3).
 
 ---
 

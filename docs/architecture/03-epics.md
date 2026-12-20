@@ -278,25 +278,27 @@ Each spike writes `docs/architecture/spikes/SP-<name>.md` with: question, method
 | T-02.4.2 | `ConsentGuard` API that other modules call before sensor features | Without consent → refused (test) |
 | T-02.4.3 | Console page: consent list, grant or revoke with the text shown | Demo |
 
-#### S-02.5 Student onboarding flow, app part (M1) — *requested 2026-12-19*
+#### S-02.5 Student onboarding flow, app part (M1) — *requested 2026-12-19, designed in [ARCH-11](11-student-onboarding.md)*
 *Requirement (from you):* the app is first started under the **admin (parent) account**. Its first step is a guided flow in which the parent creates the student account and configures everything the student needs: settings and permissions. The student cannot use the app before this flow is finished.
 
 *Acceptance:*
-- On first start (household has no student), a parent is sent straight into a step-by-step wizard. Steps can be saved and resumed.
-- Steps: (1) student data (name, birth date, grade), (2) student login credentials, (3) subjects and curriculum enrollments, (4) availability and workload caps, (5) consents, (6) review and finish.
-- Each step uses the domain APIs of its module (BC1, BC2, BC3); the wizard owns only its progress state.
-- The student role gets only student permissions (S-02.2). Every step is audited with the parent as actor.
-- Finishing publishes `StudentOnboarded`, which can trigger the diagnostic (S-07.6).
+- On first start (household has no student), a parent is sent straight into a step-by-step wizard after TOTP setup. Steps are saved as drafts and can be resumed; invalid input can be saved and is marked `INVALID` (D-76).
+- Steps: (1) student data (name, birth date, grade), (2) student login credentials, (3) subjects and curriculum enrollments — a subject without an active curriculum becomes a **pending enrollment** (D-72), (4) availability and workload caps, (5) consents (none required, D-74) and the required data-processing notice (P10), (6) review and finish; optional Telegram linking (P11).
+- Finish (step-up) re-validates every step and creates the student, the `STUDENT` login, enrollments, availability and consents **in one transaction** (D-71). Until then no student exists; discard clears the draft. Only a password hash is ever stored in a draft (D-75).
+- Each step is validated by the module that owns the data (BC1, BC2, BC3); the wizard owns only its progress state. Every step save is audited with the parent as actor (step key and status, never field values).
+- Finishing publishes `profile.student.onboarded`. Diagnostics start from `curriculum.enrollment.changed (STARTED)` per active enrollment (D-73).
 
 | Task | Description | Done when |
 |---|---|---|
-| T-02.5.1 | `profile.onboarding_progress` (household, step, status, data per step) + service; first-start detection | Tests |
-| T-02.5.2 | Create-student command (student + `STUDENT` user account + password policy), parent-only | Tests incl. student can't call it |
-| T-02.5.3 | Wizard UI shell: stepper, save/resume, validation per step, Ukrainian copy | Demo |
-| T-02.5.4 | Wizard steps wired to existing APIs: enrollment (S-03.4), availability (S-02.3), consents (S-02.4) | Demo |
-| T-02.5.5 | Review & finish step, `StudentOnboarded` event, redirect logic (student blocked until finished) | Integration test |
+| T-02.5.1 | `profile.onboarding_run` migration, run service (lifecycle, step storage with per-step JSON schema), first-start detection in `/me` | Tests incl. unique `IN_PROGRESS` |
+| T-02.5.2 | Step validators delegating to profile, iam, curriculum; username suggestion (transliteration, КМУ №55) and availability check; password policy (OQ-46) and hashing on save | Unit tests |
+| T-02.5.3 | `curriculum.enrollment` change (`PENDING_CURRICULUM`, nullable curriculum subject, widened unique index) + `start` command + new `change` values; work/planning/assessment refuse pending enrollments | Tests |
+| T-02.5.4 | Finish command: re-validation, single transaction across module APIs, outbox events, audit; discard | Integration test incl. fault injection (nothing created on failure) |
+| T-02.5.5 | Wizard UI: stepper, save/resume, per-step forms, availability templates, data notice, review page, step-up dialog, Ukrainian copy, SSE reload (`onboarding.updated`) | Demo + component tests |
+| T-02.5.6 | Console home "next actions" (pending subjects, Telegram, device setup in M2, abandoned-draft banner after 30 days) and the pending-enrollment start dialog | Demo |
+| T-02.5.7 | Playwright smoke flow (ARCH-11 §10) | Passes in `./check --all` |
 
-The **OS part** of this flow (creating the Linux student account, device enrollment, initial device policy) is story S-19.8 in M2. See OQ-18.
+The **OS part** of this flow (creating the Linux student account, device enrollment, initial device policy) is story S-19.8 in M2. See OQ-18 and ARCH-11 §9.
 
 ---
 
@@ -373,12 +375,13 @@ The **OS part** of this flow (creating the Linux student account, device enrollm
 | T-03.3.2 | Write the seed fragment from the public program (edition noted, see O2) | Seed imports and activates |
 
 #### S-03.4 Enrollment
-*Acceptance:* the parent enrolls the student in subject S, curriculum version V, grade G. Two active versions per student are allowed (Q-S1b). An `EnrollmentChanged` event is published.
+*Acceptance:* the parent enrolls the student in subject S, curriculum version V, grade G, or creates a pending enrollment (subject and grade only) that is started later (ARCH-11 §3.3). Two active versions per student are allowed (Q-S1b). An `EnrollmentChanged` event is published.
 
 | Task | Description | Done when |
 |---|---|---|
 | T-03.4.1 | `curriculum.enrollment` migration + service + event | Tests |
 | T-03.4.2 | Console page: enrollments list, enroll and end an enrollment | Demo |
+| T-03.4.3 | Start a pending enrollment (`POST /enrollments/{id}/start`, parent picks version and textbook; never automatic, OQ-47); "можна розпочати" marker when a matching version is active; cancel a pending enrollment | Tests + demo |
 
 #### S-03.5 Console: curriculum viewer and draft editor
 
@@ -737,7 +740,7 @@ Tasks for these stories are written at the start of each milestone (D-17).
 - S-19.5 Operational checklist: dedicated student account without sudo, BIOS and GRUB passwords, LUKS recommended, Firefox removed or blocked.
 - S-19.6 Monitoring: disk, memory, service health, alerts to parents through Telegram.
 - S-19.7 Home-server / VPS migration path tested in staging (no "same host" assumptions).
-- S-19.8 **Student onboarding flow, OS part** (*requested 2026-12-19*, extends S-02.5): run from the admin account on first start. Creates the dedicated Linux student account without sudo (Q-D2), enrolls the device (S-16.1), applies the initial signed policy and app catalog, installs Chromium managed policies and blocks other browsers, sets up the Tauri UI autostart for the student session, and runs a checklist (BIOS/GRUB password, LUKS) that the parent confirms. Privileged steps run through the root daemon or a polkit-authorized helper, never from the web app directly.
+- S-19.8 **Student onboarding flow, OS part** (*requested 2026-12-19*, extends S-02.5): run from the admin account on first start. Creates the dedicated Linux student account without sudo (Q-D2), enrolls the device (S-16.1), applies the initial signed policy and app catalog, installs Chromium managed policies and blocks other browsers, sets up the Tauri UI autostart for the student session, and runs a checklist (BIOS/GRUB password, LUKS) that the parent confirms. Privileged steps run through the root daemon or a polkit-authorized helper, never from the web app directly. Requires `DEVICE_MONITORING` consent (D-74). The command carries no secret; the account is created locked and the parent sets the Linux password locally (OQ-50). Outline and provisioning states: ARCH-11 §9; detail in ARCH-10.
 
 ### M3 — Voice, tutoring & reading
 
