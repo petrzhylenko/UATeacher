@@ -1,0 +1,32 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:uateacher:ai:program-outcomes:v1",
+  "title": "Program outcome proposals (EXTRACT_PROGRAM v1)",
+  "description": "Expected learning outcomes extracted from curriculum program pages. One item per outcome as printed.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["outcomes"],
+  "properties": {
+    "outcomes": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["code", "nodePath", "outcomeText", "grade", "sourcePage", "sourceQuote", "issues", "confidence"],
+        "properties": {
+          "code": { "type": "string", "description": "Outcome code exactly as printed, or empty" },
+          "nodePath": { "type": "array", "items": { "type": "string" }, "description": "Containing headings, general to specific" },
+          "outcomeText": { "type": "string" },
+          "grade": { "type": "integer", "description": "Grade the outcome belongs to, 0 if unclear" },
+          "sourcePage": { "type": "integer" },
+          "sourceQuote": { "type": "string", "description": "Exact substring of that page's text" },
+          "issues": {
+            "type": "array",
+            "items": { "type": "string", "enum": ["COMPOUND", "AMBIGUOUS_GRADE", "SPLIT_ACROSS_PAGES", "UNCLEAR_TEXT", "DUPLICATE"] }
+          },
+          "confidence": { "type": "number" }
+        }
+      }
+    }
+  }
+}

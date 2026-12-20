@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+# Installs the pre-push hook that runs ./check (OQ-13).
+set -euo pipefail
+ROOT=$(cd "$(dirname "$0")/.." && pwd)
+HOOK=$ROOT/.git/hooks/pre-push
+cat > "$HOOK" <<'H'
+#!/usr/bin/env bash
+# Installed by scripts/install-hooks: refuse the push when ./check fails.
+ROOT=$(git rev-parse --show-toplevel)
+echo "pre-push: running ./check (use 'git push --no-verify' only in an emergency)"
+exec "$ROOT/check"
+H
+chmod +x "$HOOK"
+echo "Installed $HOOK"

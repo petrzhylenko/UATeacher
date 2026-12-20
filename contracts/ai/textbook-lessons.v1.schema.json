@@ -1,0 +1,46 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:uateacher:ai:textbook-lessons:v1",
+  "title": "Textbook lesson proposals (EXTRACT_TEXTBOOK v1)",
+  "description": "Lessons with their materials and links to provided outcome refs (C1, C2, ...).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["lessons"],
+  "properties": {
+    "lessons": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["title", "label", "firstPage", "lastPage", "materials", "competencyRefs", "issues", "confidence"],
+        "properties": {
+          "title": { "type": "string" },
+          "label": { "type": "string", "description": "Lesson number as printed (\"§12\", \"Урок 5\"), or empty" },
+          "firstPage": { "type": "integer" },
+          "lastPage": { "type": "integer" },
+          "materials": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["kind", "label", "page", "summaryUk", "quote"],
+              "properties": {
+                "kind": { "type": "string", "enum": ["THEORY", "EXERCISE", "READING_TEXT"] },
+                "label": { "type": "string", "description": "Exercise number as printed, or empty" },
+                "page": { "type": "integer" },
+                "summaryUk": { "type": "string" },
+                "quote": { "type": "string", "description": "Exact first words as printed" }
+              }
+            }
+          },
+          "competencyRefs": { "type": "array", "items": { "type": "string" } },
+          "issues": {
+            "type": "array",
+            "items": { "type": "string", "enum": ["CONTINUES_AFTER", "STARTS_BEFORE", "UNCLEAR_TEXT", "NO_FITTING_OUTCOME"] }
+          },
+          "confidence": { "type": "number" }
+        }
+      }
+    }
+  }
+}

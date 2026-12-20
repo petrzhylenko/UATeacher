@@ -1,0 +1,98 @@
+spring:
+  application:
+    name: uateacher
+  threads:
+    virtual:
+      enabled: true
+  datasource:
+    url: jdbc:postgresql://${UAT_DB_HOST:127.0.0.1}:${UAT_DB_PORT:5432}/${UAT_DB_NAME:uateacher}
+    username: ${UAT_DB_USER:uateacher}
+    password: ${UAT_DB_PASSWORD}
+    hikari:
+      maximum-pool-size: 10
+  flyway:
+    enabled: false            # per-module runs in ModuleMigrations (E1)
+  mongodb:
+    uri: mongodb://${UAT_MONGO_USER:uateacher}:${UAT_MONGO_PASSWORD}@${UAT_MONGO_HOST:127.0.0.1}:${UAT_MONGO_PORT:27017}/uateacher?authSource=admin
+  data:
+    mongodb:
+      auto-index-creation: false
+  rabbitmq:
+    host: ${UAT_RABBIT_HOST:127.0.0.1}
+    port: ${UAT_RABBIT_PORT:5672}
+    username: ${UAT_RABBIT_USER:uateacher}
+    password: ${UAT_RABBIT_PASSWORD}
+    listener:
+      simple:
+        acknowledge-mode: auto
+        default-requeue-rejected: false     # after retries → dead-letter exchange (T-01.5.4)
+        prefetch: 1
+        concurrency: 1
+        max-concurrency: 2                  # bounded AI job concurrency (ARCH-04 §6.3)
+        retry:
+          enabled: true
+          max-attempts: 3
+          initial-interval: 2s
+          multiplier: 3
+  modulith:
+    events:
+      jdbc:
+        schema-initialization:
+          enabled: true
+      externalization:
+        enabled: true
+      republish-outstanding-events-on-restart: true
+  servlet:
+    multipart:
+      max-file-size: 200MB
+      max-request-size: 210MB
+  jackson:
+    default-property-inclusion: non_null   # omitted = not set (ARCH-06 §3.4)
+
+server:
+  port: ${UAT_PORT:8081}        # parent console connector (D-30); student connector 8080 comes with E-02
+  address: 127.0.0.1
+  error:
+    include-stacktrace: never
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      show-details: never
+
+uat:
+  auth:
+    mode: SESSION
+  s3:
+    endpoint: http://${UAT_S3_HOST:127.0.0.1}:${UAT_S3_PORT:8333}
+    region: us-east-1
+    access-key: ${UAT_S3_ACCESS_KEY}
+    secret-key: ${UAT_S3_SECRET_KEY}
+    bucket-prefix: uat-
+  ai:
+    provider: claude
+    claude:
+      models:
+        PRIMARY: claude-opus-5-5
+        EXTRACTION: claude-opus-5-5
+        LIGHT: claude-sonnet-5-5
+      fallbacks: true
+      timeout: 10m
+  content:
+    max-pages: 400
+    render-dpi: 150
+    program-pages-per-call: 3
+    textbook-pages-per-call: 4
+    vision-fallback: true
+    min-text-chars-per-page: 80
+
+logging:
+  level:
+    root: INFO
+    ua.uateacher: INFO
+  pattern:
+    correlation: "[%X{correlationId:-}] "

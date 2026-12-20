@@ -1,0 +1,3 @@
+#!/usr/bin/env bash
+# The single quality gate (OQ-13). See scripts/check.
+exec "$(dirname "$0")/scripts/check" "$@"

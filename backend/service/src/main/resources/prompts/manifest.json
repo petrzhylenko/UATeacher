@@ -1,0 +1,26 @@
+{
+  "extract-program": {
+    "v1": {
+      "agent": "CURRICULUM",
+      "purpose": "EXTRACT_PROGRAM",
+      "schema": "ai/program-outcomes.v1.schema.json",
+      "sha256": "79ef37cd014eba9d8285761f060e38b9e584187cd5ccf1a59b7735c20dc71c66"
+    }
+  },
+  "extract-textbook": {
+    "v1": {
+      "agent": "CURRICULUM",
+      "purpose": "EXTRACT_TEXTBOOK",
+      "schema": "ai/textbook-lessons.v1.schema.json",
+      "sha256": "13c11521b449b51dec534ca0df594bf857296831f0b24d915d46ee850d4bd8a0"
+    }
+  },
+  "transcribe-page": {
+    "v1": {
+      "agent": "CURRICULUM",
+      "purpose": "TRANSCRIBE_PAGE",
+      "schema": null,
+      "sha256": "9d3aeef8ef803eb4c660259f2e22acb0b69153f4f2cf83b9ce23128f007c775d"
+    }
+  }
+}

@@ -1,0 +1,19 @@
+package ua.uateacher.messaging;
+
+/** Message types (routing keys) of ARCH-07 §8. */
+public final class MessageTypes {
+    /** Job: parse and extract one uploaded document version. */
+    public static final String DOCUMENT_PROCESS = "content.document.process";
+    /** Event: parsing and extraction finished; proposals await review. */
+    public static final String DOCUMENT_VERSION_PROCESSED = "content.documentVersion.processed";
+    /** Event: review completed and the version is the document's ACTIVE version. */
+    public static final String DOCUMENT_VERSION_ACTIVATED = "content.documentVersion.activated";
+    /** Event: processing failed. */
+    public static final String DOCUMENT_VERSION_FAILED = "content.documentVersion.failed";
+    /** Event: a curriculum version became ACTIVE. */
+    public static final String CURRICULUM_VERSION_ACTIVATED = "curriculum.version.activated";
+    /** Event: an ACTIVE curriculum version was replaced. */
+    public static final String CURRICULUM_VERSION_RETIRED = "curriculum.version.retired";
+
+    private MessageTypes() {}
+}

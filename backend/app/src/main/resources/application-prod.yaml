@@ -1,0 +1,4 @@
+# Production: secrets only from systemd credentials / environment (T-01.2.4). The dev auth stub is refused.
+uat:
+  auth:
+    mode: SESSION

@@ -1,0 +1,40 @@
+package ua.uateacher.messaging.config;
+
+import org.springframework.amqp.core.BindingBuilder;
+import org.springframework.amqp.core.Declarables;
+import org.springframework.amqp.core.FanoutExchange;
+import org.springframework.amqp.core.Queue;
+import org.springframework.amqp.core.QueueBuilder;
+import org.springframework.amqp.core.TopicExchange;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import ua.uateacher.messaging.MessageTypes;
+import ua.uateacher.messaging.Topology;
+
+/** Broker topology as code (ARCH-04 §6.3, ARCH-07 §6.2): exchanges, dead letters, consumer queues. */
+@Configuration(proxyBeanMethods = false)
+public class AmqpTopologyConfig {
+    /** A durable quorum queue for one consumer, dead-lettering to {@link Topology#DLX}. */
+    static Queue consumerQueue(String name) {
+        return QueueBuilder.durable(name).quorum().deadLetterExchange(Topology.DLX).build();
+    }
+
+    @Bean
+    Declarables baseTopology() {
+        TopicExchange events = new TopicExchange(Topology.EVENTS, true, false);
+        TopicExchange jobs = new TopicExchange(Topology.JOBS, true, false);
+        FanoutExchange dlx = new FanoutExchange(Topology.DLX, true, false);
+        Queue dlq = QueueBuilder.durable(Topology.DLQ).quorum().build();
+        return new Declarables(events, jobs, dlx, dlq, BindingBuilder.bind(dlq).to(dlx));
+    }
+
+    @Bean
+    Declarables documentQueues() {
+        Queue process = consumerQueue(Topology.DOCUMENT_PROCESS_QUEUE);
+        return new Declarables(
+                process,
+                BindingBuilder.bind(process)
+                        .to(new TopicExchange(Topology.JOBS, true, false))
+                        .with(MessageTypes.DOCUMENT_PROCESS));
+    }
+}

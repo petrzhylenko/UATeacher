@@ -1,0 +1,25 @@
+#!/usr/bin/env bash
+# ./check [--fast]   — backend (Gradle check), contracts, web (lint, types, tests).
+#   --fast  skips Testcontainers-based tests (tag "integration").
+set -euo pipefail
+ROOT=$(cd "$(dirname "$0")/.." && pwd)
+FAST=0
+for a in "$@"; do case $a in --fast) FAST=1 ;; *) echo "unknown option $a"; exit 2 ;; esac; done
+
+step() { printf '\n\033[1m== %s\033[0m\n' "$*"; }
+
+step "Backend"
+if [[ $FAST == 1 ]]; then
+  (cd "$ROOT/backend" && ./gradlew check -PexcludeTags=integration --console=plain)
+else
+  (cd "$ROOT/backend" && ./gradlew check --console=plain)
+fi
+
+step "Contracts"
+python3 -I "$ROOT/scripts/check-contracts.py" "$ROOT/contracts"
+
+step "Web"
+if [[ ! -d $ROOT/web/node_modules ]]; then (cd "$ROOT/web" && npm ci --no-audit --no-fund); fi
+(cd "$ROOT/web" && npm run check)
+
+step "All checks passed"

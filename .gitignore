@@ -17,3 +17,17 @@ answers.yaml
 .idea/
 .vscode/
 .DS_Store
+
+# Build outputs
+.gradle/
+build/
+backend/**/out/
+node_modules/
+web/dist/
+web/coverage/
+*.log
+# Local env (secrets never in the repo, T-01.2.4)
+.env
+.env.*
+!.env.example
+deploy/dev/.secrets/

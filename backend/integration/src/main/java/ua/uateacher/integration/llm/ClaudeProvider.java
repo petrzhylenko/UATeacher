@@ -1,0 +1,165 @@
+package ua.uateacher.integration.llm;
+
+import com.anthropic.client.AnthropicClient;
+import com.anthropic.client.okhttp.AnthropicOkHttpClient;
+import com.anthropic.core.JsonValue;
+import com.anthropic.errors.AnthropicIoException;
+import com.anthropic.errors.AnthropicServiceException;
+import com.anthropic.errors.RateLimitException;
+import com.anthropic.models.beta.AnthropicBeta;
+import com.anthropic.models.beta.messages.BetaBase64ImageSource;
+import com.anthropic.models.beta.messages.BetaCacheControlEphemeral;
+import com.anthropic.models.beta.messages.BetaContentBlockParam;
+import com.anthropic.models.beta.messages.BetaImageBlockParam;
+import com.anthropic.models.beta.messages.BetaJsonOutputFormat;
+import com.anthropic.models.beta.messages.BetaMessage;
+import com.anthropic.models.beta.messages.BetaOutputConfig;
+import com.anthropic.models.beta.messages.BetaTextBlockParam;
+import com.anthropic.models.beta.messages.MessageCreateParams;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import java.time.Duration;
+import java.util.ArrayList;
+import java.util.Base64;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
+import ua.uateacher.integration.llm.ContentPart;
+import ua.uateacher.integration.config.properties.AiProperties;
+
+/**
+ * Claude adapter on the official Anthropic Java SDK (D-68 as amended by D-81): structured output through
+ * {@code output_config.format}, effort, a cached system prompt and feature context, image input, the refusal
+ * stop reason and server-side fallbacks. The client resolves credentials from the environment
+ * ({@code ANTHROPIC_API_KEY} or an {@code ant auth login} profile).
+ */
+public class ClaudeProvider implements LlmProvider {
+    private static final ObjectMapper SCHEMA_MAPPER = new ObjectMapper();
+
+    private final AiProperties.Claude config;
+    private volatile AnthropicClient client;
+
+    public ClaudeProvider(AiProperties.Claude config) {
+        this.config = config;
+    }
+
+    @Override
+    public String name() {
+        return "anthropic";
+    }
+
+    private AnthropicClient client() {
+        if (client == null) {
+            synchronized (this) {
+                if (client == null) {
+                    client = AnthropicOkHttpClient.builder()
+                            .fromEnv()
+                            .timeout(config.timeout() == null ? Duration.ofMinutes(10) : config.timeout())
+                            .build();
+                }
+            }
+        }
+        return client;
+    }
+
+    MessageCreateParams buildParams(Request r) {
+        BetaCacheControlEphemeral cache = BetaCacheControlEphemeral.builder().build();
+        List<BetaTextBlockParam> system = new ArrayList<>();
+        system.add(BetaTextBlockParam.builder()
+                .text(r.system())
+                .cacheControl(cache)
+                .build());
+        if (r.featureContext() != null && !r.featureContext().isBlank()) {
+            system.add(BetaTextBlockParam.builder()
+                    .text(r.featureContext())
+                    .cacheControl(cache)
+                    .build());
+        }
+        List<BetaContentBlockParam> parts = new ArrayList<>();
+        for (ContentPart p : r.content()) {
+            switch (p) {
+                case ContentPart.Text t ->
+                    parts.add(BetaContentBlockParam.ofText(
+                            BetaTextBlockParam.builder().text(t.text()).build()));
+                case ContentPart.Image img ->
+                    parts.add(BetaContentBlockParam.ofImage(BetaImageBlockParam.builder()
+                            .source(BetaBase64ImageSource.builder()
+                                    .data(Base64.getEncoder().encodeToString(img.bytes()))
+                                    .mediaType(BetaBase64ImageSource.MediaType.of(img.mediaType()))
+                                    .build())
+                            .build()));
+            }
+        }
+        BetaOutputConfig.Builder output = BetaOutputConfig.builder().effort(BetaOutputConfig.Effort.of(r.effort()));
+        if (r.outputSchemaJson() != null) {
+            output.format(BetaJsonOutputFormat.builder()
+                    .schema(schema(r.outputSchemaJson()))
+                    .build());
+        }
+        MessageCreateParams.Builder b = MessageCreateParams.builder()
+                .model(r.model())
+                .maxTokens(r.maxTokens())
+                .systemOfBetaTextBlockParams(system)
+                .outputConfig(output.build())
+                .addUserMessageOfContentBlockParams(parts);
+        if (!Boolean.FALSE.equals(config.fallbacks())) {
+            b.addBeta(AnthropicBeta.SERVER_SIDE_FALLBACK_2026_07_01).fallbacksDefault();
+        }
+        return b.build();
+    }
+
+    @Override
+    public Response call(Request r) {
+        BetaMessage msg;
+        try {
+            msg = client().beta().messages().create(buildParams(r));
+        } catch (RateLimitException e) {
+            throw new ProviderException("rate limited", false, true, e);
+        } catch (AnthropicServiceException e) {
+            boolean retryable = e.statusCode() >= 500 || e.statusCode() == 429 || e.statusCode() == 529;
+            throw new ProviderException("HTTP " + e.statusCode(), false, retryable, e);
+        } catch (AnthropicIoException e) {
+            boolean timeout = e.getCause() instanceof java.io.InterruptedIOException;
+            throw new ProviderException("I/O: " + e.getMessage(), timeout, true, e);
+        }
+        String text = msg.content().stream()
+                .flatMap(c -> c.text().stream())
+                .map(t -> t.text())
+                .collect(Collectors.joining());
+        String stop = msg.stopReason().map(s -> s.asString()).orElse(null);
+        String refusalCategory = msg.stopDetails()
+                .flatMap(d -> d.category())
+                .map(Object::toString)
+                .orElse(null);
+        var usage = msg.usage();
+        String served = msg.model().asString();
+        return new Response(
+                text,
+                stop,
+                refusalCategory,
+                served,
+                usage.inputTokens(),
+                usage.outputTokens(),
+                usage.cacheReadInputTokens().orElse(null),
+                usage.cacheCreationInputTokens().orElse(null),
+                null,
+                !served.equals(r.model()));
+    }
+
+    /** Our contract schemas minus the meta keywords the structured-output format does not need. */
+    @SuppressWarnings("unchecked")
+    static BetaJsonOutputFormat.Schema schema(String json) {
+        try {
+            Map<String, Object> map = new LinkedHashMap<>(SCHEMA_MAPPER.readValue(json, Map.class));
+            map.remove("$schema");
+            map.remove("$id");
+            map.remove("title");
+            map.remove("description");
+            var b = BetaJsonOutputFormat.Schema.builder();
+            map.forEach((k, v) -> b.putAdditionalProperty(k, JsonValue.from(v)));
+            return b.build();
+        } catch (com.fasterxml.jackson.core.JsonProcessingException e) {
+            throw new IllegalArgumentException("Bad output schema", e);
+        }
+    }
+}
