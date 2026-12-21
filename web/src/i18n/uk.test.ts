@@ -13,6 +13,11 @@ describe('Ukrainian strings', () => {
       'VERSION_NOT_VALID',
       'CURRICULUM_VERSION_IMMUTABLE',
       'DAG_CYCLE',
+      'ONBOARDING_NOT_AVAILABLE',
+      'ONBOARDING_NOT_IN_PROGRESS',
+      'ONBOARDING_STEPS_INVALID',
+      'USERNAME_TAKEN',
+      'PRECONDITION_REQUIRED',
       'INTERNAL_ERROR',
     ];
     for (const c of codes) expect(uk.errors).toHaveProperty(c);

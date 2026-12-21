@@ -287,3 +287,58 @@ button.danger {
   align-items: flex-start;
   margin: 0.25rem 0;
 }
+
+/* onboarding wizard */
+.stepper {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+  list-style: none;
+  padding: 0;
+}
+.stepper li.current button {
+  font-weight: bold;
+  border-color: #2b6cb0;
+}
+.stepper .badge {
+  margin-left: 0.4rem;
+}
+.badge.step-VALID {
+  background: #e3f4e6;
+  color: #22603a;
+}
+.badge.step-INVALID {
+  background: #fde8e8;
+  color: #9b1c1c;
+}
+.field-error {
+  display: block;
+  color: #9b1c1c;
+  font-size: 0.9em;
+}
+label.inline {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+.subject-options {
+  list-style: none;
+  padding: 0;
+}
+.subject-options > li {
+  margin-bottom: 0.6rem;
+}
+.onboarding .notice {
+  border-left: 4px solid #2b6cb0;
+}
+.onboarding .discard {
+  margin-top: 1.5rem;
+}
+.review dt {
+  font-weight: bold;
+  margin-top: 0.6rem;
+}
+button.primary {
+  background: #2b6cb0;
+  color: #fff;
+}

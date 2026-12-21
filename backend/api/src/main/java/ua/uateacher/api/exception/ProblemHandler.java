@@ -11,6 +11,7 @@ import java.util.Objects;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.MessageSourceResolvable;
 import org.springframework.dao.OptimisticLockingFailureException;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
@@ -18,6 +19,7 @@ import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.validation.method.ParameterErrors;
 import org.springframework.validation.method.ParameterValidationResult;
 import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.MissingRequestHeaderException;
 import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -80,6 +82,19 @@ public class ProblemHandler {
                                 .getSimpleName())))
                 .toList();
         return build(HttpStatus.BAD_REQUEST, "VALIDATION_FAILED", "Validation failed", v, req);
+    }
+
+    /** A missing {@code If-Match} is 428 (optimistic concurrency, ARCH-06 §3.6); other missing headers are 400. */
+    @ExceptionHandler(MissingRequestHeaderException.class)
+    ResponseEntity<ProblemDetail> missingHeader(MissingRequestHeaderException e, HttpServletRequest req) {
+        if (HttpHeaders.IF_MATCH.equalsIgnoreCase(e.getHeaderName()))
+            return build(
+                    HttpStatus.PRECONDITION_REQUIRED,
+                    "PRECONDITION_REQUIRED",
+                    "If-Match with the current version is required",
+                    List.of(),
+                    req);
+        return build(HttpStatus.BAD_REQUEST, "MALFORMED_REQUEST", "Malformed request", List.of(), req);
     }
 
     /** A query or form value of the wrong type (e.g. an unknown enum constant) is a field error; a bad path id is not. */

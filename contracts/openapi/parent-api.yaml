@@ -16,6 +16,7 @@ tags:
   - name: Curriculum
   - name: Parent
   - name: Admin
+  - name: Onboarding
 
 paths:
   # ------------------------------------------------------------------ documents (S-04.1, S-04.6)
@@ -470,12 +471,152 @@ paths:
         '204': {description: Discarded}
         default: {$ref: '#/components/responses/Problem'}
 
+  # ------------------------------------------------------------------ onboarding (S-02.5, ARCH-11)
+  /onboarding:
+    get:
+      tags: [Onboarding]
+      operationId: getOnboarding
+      summary: The current wizard run; created on the first call while the household has no student
+      description: 404 ONBOARDING_NOT_AVAILABLE once a student exists. The password is never returned.
+      responses:
+        '200':
+          description: OK
+          content: {application/json: {schema: {$ref: '#/components/schemas/OnboardingRunResponse'}}}
+        default: {$ref: '#/components/responses/Problem'}
+    delete:
+      tags: [Onboarding]
+      operationId: discardOnboarding
+      summary: Discard the run and its drafts
+      parameters: [{$ref: '#/components/parameters/IfMatch'}]
+      responses:
+        '204': {description: Discarded}
+        default: {$ref: '#/components/responses/Problem'}
+  /onboarding/steps/student:
+    put:
+      tags: [Onboarding]
+      operationId: saveOnboardingStudent
+      summary: Save step 1 (student data) as a draft; invalid data is kept with status INVALID (D-76)
+      parameters: [{$ref: '#/components/parameters/IfMatch'}]
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/StudentStepData'}}}
+      responses:
+        '200': {$ref: '#/components/responses/OnboardingRun'}
+        default: {$ref: '#/components/responses/Problem'}
+  /onboarding/steps/credentials:
+    put:
+      tags: [Onboarding]
+      operationId: saveOnboardingCredentials
+      summary: Save step 2 (login); the password is hashed at once, omit it to keep the stored hash (D-75)
+      parameters: [{$ref: '#/components/parameters/IfMatch'}]
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/CredentialsStepRequest'}}}
+      responses:
+        '200': {$ref: '#/components/responses/OnboardingRun'}
+        default: {$ref: '#/components/responses/Problem'}
+  /onboarding/steps/subjects:
+    put:
+      tags: [Onboarding]
+      operationId: saveOnboardingSubjects
+      summary: Save step 3 (subjects); a subject without a chosen curriculum becomes a pending enrollment (D-72)
+      parameters: [{$ref: '#/components/parameters/IfMatch'}]
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/SubjectsStepData'}}}
+      responses:
+        '200': {$ref: '#/components/responses/OnboardingRun'}
+        default: {$ref: '#/components/responses/Problem'}
+  /onboarding/steps/availability:
+    put:
+      tags: [Onboarding]
+      operationId: saveOnboardingAvailability
+      summary: Save step 4 (weekly windows and workload caps)
+      parameters: [{$ref: '#/components/parameters/IfMatch'}]
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/AvailabilityStepData'}}}
+      responses:
+        '200': {$ref: '#/components/responses/OnboardingRun'}
+        default: {$ref: '#/components/responses/Problem'}
+  /onboarding/steps/consents:
+    put:
+      tags: [Onboarding]
+      operationId: saveOnboardingConsents
+      summary: Save step 5 (consents, none required, and the required data-processing notice, P10)
+      parameters: [{$ref: '#/components/parameters/IfMatch'}]
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/ConsentsStepData'}}}
+      responses:
+        '200': {$ref: '#/components/responses/OnboardingRun'}
+        default: {$ref: '#/components/responses/Problem'}
+  /onboarding/complete:
+    post:
+      tags: [Onboarding]
+      operationId: completeOnboarding
+      summary: Finish; re-validates every step and creates the student, login, enrollments and consents at once
+      description: |
+        409 ONBOARDING_STEPS_INVALID lists failing fields as `steps.<STEP>.<field>`; the run keeps the new step
+        statuses and nothing is created. 409 USERNAME_TAKEN if the username was taken meanwhile.
+      parameters: [{$ref: '#/components/parameters/IfMatch'}]
+      responses:
+        '200':
+          description: Completed
+          content: {application/json: {schema: {$ref: '#/components/schemas/OnboardingCompletedResponse'}}}
+        default: {$ref: '#/components/responses/Problem'}
+  /onboarding/suggestions/username:
+    get:
+      tags: [Onboarding]
+      operationId: suggestUsername
+      summary: A username transliterated from the first name (КМУ №55) and whether it is free
+      parameters:
+        - {name: firstName, in: query, required: true, schema: {type: string, maxLength: 50}}
+      responses:
+        '200':
+          description: OK
+          content: {application/json: {schema: {$ref: '#/components/schemas/UsernameSuggestionResponse'}}}
+        default: {$ref: '#/components/responses/Problem'}
+  /onboarding/options/subjects:
+    get:
+      tags: [Onboarding]
+      operationId: listOnboardingSubjectOptions
+      summary: Subjects with the active curricula and textbooks that cover a grade
+      parameters:
+        - {name: grade, in: query, required: true, schema: {type: integer, minimum: 1, maximum: 12}}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {type: array, items: {$ref: '#/components/schemas/SubjectOptionResponse'}}
+        default: {$ref: '#/components/responses/Problem'}
+  /onboarding/options/consents:
+    get:
+      tags: [Onboarding]
+      operationId: getConsentCatalog
+      summary: Consent types with their current text versions, and the data-processing notice version
+      responses:
+        '200':
+          description: OK
+          content: {application/json: {schema: {$ref: '#/components/schemas/ConsentCatalogResponse'}}}
+        default: {$ref: '#/components/responses/Problem'}
+
 components:
   parameters:
     Id: {name: id, in: path, required: true, schema: {type: string, format: uuid}}
     PageNumber: {name: n, in: path, required: true, schema: {type: integer, minimum: 1}}
+    IfMatch:
+      name: If-Match
+      in: header
+      required: true
+      description: The `version` of the run as read, e.g. `"3"`; 412 STALE_VERSION if it changed (ARCH-11 §8.1)
+      schema: {type: string}
 
   responses:
+    OnboardingRun:
+      description: The run after the change
+      content: {application/json: {schema: {$ref: '#/components/schemas/OnboardingRunResponse'}}}
     Created:
       description: Created
       content: {application/json: {schema: {$ref: '#/components/schemas/CreatedResponse'}}}
@@ -532,9 +673,16 @@ components:
     NodeType: {type: string, enum: [SECTION, TOPIC, SUBTOPIC]}
     DependencyOrigin: {type: string, enum: [PROGRAM_EXPLICIT, AI_PROPOSED_APPROVED, PARENT_MANUAL]}
     DeadLetterStatus: {type: string, enum: [NEW, REPLAYED, DISCARDED]}
+    OnboardingRunStatus: {type: string, enum: [IN_PROGRESS, COMPLETED, DISCARDED]}
+    OnboardingStepStatus: {type: string, enum: [NOT_STARTED, VALID, INVALID, SKIPPED]}
+    ConsentType:
+      type: string
+      enum: [DEVICE_MONITORING, MICROPHONE, CLOUD_SPEECH, CAMERA_PRESENCE, CAMERA_READING, MEDIA_RETENTION]
+    AvailabilityKind: {type: string, enum: [LEARNING_AVAILABLE, UNAVAILABLE]}
     # API-only enums (generated)
     DependencyStrength: {type: string, enum: [REQUIRED, RECOMMENDED]}
     MoveDirection: {type: string, enum: [UP, DOWN]}
+    OnboardingAction: {type: string, enum: [SAVE, COMPLETE, DISCARD]}
 
     # ---------------------------------------------------------------- documents
     DocumentVersionResponse:
@@ -943,3 +1091,174 @@ components:
         body: {type: string}
         status: {$ref: '#/components/schemas/DeadLetterStatus'}
         receivedAt: {type: string, format: date-time}
+
+    # ---------------------------------------------------------------- onboarding (ARCH-11)
+    # Step bodies are drafts: types are checked here, rules (required, ranges, uniqueness) by the server's step
+    # validators, so invalid input can be saved and marked INVALID (D-76).
+    StudentStepData:
+      type: object
+      properties:
+        firstName: {type: string, maxLength: 200}
+        lastName: {type: string, maxLength: 200}
+        birthDate: {type: string, format: date}
+        currentGrade: {type: integer}
+    CredentialsStepRequest:
+      type: object
+      properties:
+        username: {type: string, maxLength: 200}
+        password: {type: string, maxLength: 200, writeOnly: true, description: Omit to keep the stored hash}
+    CredentialsStepData:
+      type: object
+      required: [passwordSet]
+      properties:
+        username: {type: string}
+        passwordSet: {type: boolean}
+    SubjectChoice:
+      type: object
+      properties:
+        subjectCode: {type: string}
+        grade: {type: integer}
+        academicYear: {type: string, description: '"2026/2027"; defaults to the current school year'}
+        curriculumVersionId: {type: string, format: uuid, description: Absent = pending enrollment}
+        textbookDocumentId: {type: string, format: uuid}
+    SubjectsStepData:
+      type: object
+      required: [subjects]
+      properties:
+        subjects:
+          type: array
+          maxItems: 20
+          items: {$ref: '#/components/schemas/SubjectChoice'}
+    AvailabilityWindowData:
+      type: object
+      properties:
+        weekday: {type: integer, description: 1 = Monday … 7 = Sunday}
+        startTime: {type: string, description: 'HH:mm'}
+        endTime: {type: string, description: 'HH:mm'}
+        kind: {$ref: '#/components/schemas/AvailabilityKind'}
+    AvailabilityStepData:
+      type: object
+      required: [windows]
+      properties:
+        windows:
+          type: array
+          maxItems: 100
+          items: {$ref: '#/components/schemas/AvailabilityWindowData'}
+        dailyLearningCapMinutes: {type: integer}
+        subjectCaps:
+          type: object
+          description: Minutes per day by subject code
+          additionalProperties: {type: integer}
+    ConsentChoice:
+      type: object
+      properties:
+        type: {$ref: '#/components/schemas/ConsentType'}
+        textVersion: {type: string}
+    ConsentsStepData:
+      type: object
+      required: [granted]
+      properties:
+        granted:
+          type: array
+          maxItems: 10
+          items: {$ref: '#/components/schemas/ConsentChoice'}
+        dataNoticeAcknowledged: {type: boolean}
+        dataNoticeVersion: {type: string}
+    StepState:
+      description: Common part of a step's state
+      type: object
+      required: [status, errors]
+      properties:
+        status: {$ref: '#/components/schemas/OnboardingStepStatus'}
+        errors:
+          type: array
+          items: {$ref: '#/components/schemas/FieldViolation'}
+        savedAt: {type: string, format: date-time}
+    StudentStepState:
+      allOf:
+        - {$ref: '#/components/schemas/StepState'}
+        - {type: object, properties: {data: {$ref: '#/components/schemas/StudentStepData'}}}
+    CredentialsStepState:
+      allOf:
+        - {$ref: '#/components/schemas/StepState'}
+        - {type: object, properties: {data: {$ref: '#/components/schemas/CredentialsStepData'}}}
+    SubjectsStepState:
+      allOf:
+        - {$ref: '#/components/schemas/StepState'}
+        - {type: object, properties: {data: {$ref: '#/components/schemas/SubjectsStepData'}}}
+    AvailabilityStepState:
+      allOf:
+        - {$ref: '#/components/schemas/StepState'}
+        - {type: object, properties: {data: {$ref: '#/components/schemas/AvailabilityStepData'}}}
+    ConsentsStepState:
+      allOf:
+        - {$ref: '#/components/schemas/StepState'}
+        - {type: object, properties: {data: {$ref: '#/components/schemas/ConsentsStepData'}}}
+    OnboardingSteps:
+      type: object
+      required: [student, credentials, subjects, availability, consents]
+      properties:
+        student: {$ref: '#/components/schemas/StudentStepState'}
+        credentials: {$ref: '#/components/schemas/CredentialsStepState'}
+        subjects: {$ref: '#/components/schemas/SubjectsStepState'}
+        availability: {$ref: '#/components/schemas/AvailabilityStepState'}
+        consents: {$ref: '#/components/schemas/ConsentsStepState'}
+    OnboardingRunResponse:
+      type: object
+      required: [id, status, version, steps, allowedActions]
+      properties:
+        id: {type: string, format: uuid}
+        status: {$ref: '#/components/schemas/OnboardingRunStatus'}
+        version: {type: integer, description: Send back as If-Match}
+        steps: {$ref: '#/components/schemas/OnboardingSteps'}
+        allowedActions:
+          type: array
+          items: {$ref: '#/components/schemas/OnboardingAction'}
+        startedAt: {type: string, format: date-time}
+    OnboardingCompletedResponse:
+      type: object
+      required: [studentId, activeEnrollmentIds, pendingEnrollmentIds]
+      properties:
+        studentId: {type: string, format: uuid}
+        activeEnrollmentIds: {type: array, items: {type: string, format: uuid}}
+        pendingEnrollmentIds: {type: array, items: {type: string, format: uuid}}
+    UsernameSuggestionResponse:
+      type: object
+      required: [username, available]
+      properties:
+        username: {type: string}
+        available: {type: boolean}
+    CurriculumOption:
+      type: object
+      required: [curriculumVersionId, curriculumName, editionLabel]
+      properties:
+        curriculumVersionId: {type: string, format: uuid}
+        curriculumName: {type: string}
+        editionLabel: {type: string}
+    TextbookOption:
+      type: object
+      required: [documentId, title]
+      properties:
+        documentId: {type: string, format: uuid}
+        title: {type: string}
+    SubjectOptionResponse:
+      type: object
+      required: [subjectCode, nameUk, curricula, textbooks]
+      properties:
+        subjectCode: {type: string}
+        nameUk: {type: string}
+        curricula: {type: array, items: {$ref: '#/components/schemas/CurriculumOption'}}
+        textbooks: {type: array, items: {$ref: '#/components/schemas/TextbookOption'}}
+    ConsentInfo:
+      type: object
+      required: [type, textVersion, neededFrom]
+      properties:
+        type: {$ref: '#/components/schemas/ConsentType'}
+        textVersion: {type: string}
+        neededFrom: {type: string, description: 'Milestone in which a feature starts using it, e.g. M2'}
+    ConsentCatalogResponse:
+      type: object
+      required: [consents, dataNoticeVersion]
+      properties:
+        consents: {type: array, items: {$ref: '#/components/schemas/ConsentInfo'}}
+        dataNoticeVersion: {type: string}

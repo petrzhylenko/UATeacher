@@ -17,4 +17,10 @@ public class MessageTypes {
     public static final String CURRICULUM_VERSION_ACTIVATED = "curriculum.version.activated";
     /** Event: an ACTIVE curriculum version was replaced. */
     public static final String CURRICULUM_VERSION_RETIRED = "curriculum.version.retired";
+    /** Event: an enrollment was created pending, started, or ended (ARCH-07 §7.2). */
+    public static final String ENROLLMENT_CHANGED = "curriculum.enrollment.changed";
+    /** Event: onboarding finished and the student exists (ARCH-07 §7.1). */
+    public static final String STUDENT_ONBOARDED = "profile.student.onboarded";
+    /** Event: a parent granted a consent for the student. */
+    public static final String CONSENT_GRANTED = "profile.consent.granted";
 }

@@ -9,7 +9,8 @@ val generatedDir = layout.buildDirectory.dir("generated/openapi")
 val domainEnums = listOf(
     "DocType", "DocumentVersionStatus", "ProposalType", "ProposalStatus", "PageSource", "ExtractionKind",
     "RunStatus", "MaterialKind", "MaterialStatus", "CurriculumKind", "CurriculumVersionStatus", "NodeType",
-    "DependencyOrigin", "DeadLetterStatus",
+    "DependencyOrigin", "DeadLetterStatus", "OnboardingRunStatus", "OnboardingStepStatus", "ConsentType",
+    "AvailabilityKind",
 )
 
 dependencies {

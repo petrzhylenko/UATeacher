@@ -47,6 +47,13 @@ public enum ErrorCode {
     CURRICULUM_VERSION_IMMUTABLE(CONFLICT, "Only DRAFT versions can be changed"),
     SHARED_CURRICULUM_READ_ONLY(FORBIDDEN, "Shared catalog versions are read-only"),
 
+    // onboarding (ARCH-11 §6.3)
+    ONBOARDING_NOT_AVAILABLE(HttpStatus.NOT_FOUND, "The household already has a student"),
+    ONBOARDING_NOT_IN_PROGRESS(CONFLICT, "No onboarding run is in progress"),
+    ONBOARDING_STEPS_INVALID(CONFLICT, "Some onboarding steps are not valid"),
+    USERNAME_TAKEN(CONFLICT, "The username is already taken"),
+    PRECONDITION_REQUIRED(HttpStatus.PRECONDITION_REQUIRED, "If-Match with the current version is required"),
+
     // admin
     DEAD_LETTER_RESOLVED(CONFLICT, "Dead letter %s is already resolved");
 

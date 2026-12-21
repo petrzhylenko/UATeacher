@@ -36,7 +36,11 @@ class DomainEnumsMatchContractTest {
                 "CurriculumVersionStatus",
                 "NodeType",
                 "DependencyOrigin",
-                "DeadLetterStatus");
+                "DeadLetterStatus",
+                "OnboardingRunStatus",
+                "OnboardingStepStatus",
+                "ConsentType",
+                "AvailabilityKind");
     }
 
     @ParameterizedTest

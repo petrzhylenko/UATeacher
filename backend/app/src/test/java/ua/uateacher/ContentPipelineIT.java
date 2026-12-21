@@ -43,9 +43,19 @@ class ContentPipelineIT {
 
     FakeLlmProvider fake;
 
+    /**
+     * Other tests upload documents that are processed in the background and also call the fake model; wait until
+     * none is in flight, so the requests counted here are this test's own.
+     */
     @BeforeEach
-    void setUp() {
+    void setUp() throws InterruptedException {
         fake = (FakeLlmProvider) provider;
+        long deadline = System.currentTimeMillis() + 30_000;
+        while (jdbc.sql("select count(*) from platform.document_version where status in ('UPLOADED','PROCESSING')")
+                                .query(Long.class)
+                                .single()
+                        > 0
+                && System.currentTimeMillis() < deadline) Thread.sleep(100);
         fake.reset();
     }
 
