@@ -2,6 +2,7 @@ package ua.uateacher.service.impl;
 
 import jakarta.annotation.PreDestroy;
 import java.util.List;
+import java.util.Objects;
 import java.util.UUID;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -60,12 +61,16 @@ public class DocumentProcessingServiceImpl implements DocumentProcessingService 
         Boolean begin = tx.execute(s -> {
             if (!inbox.firstTime(CONSUMER, messageId)) return false;
             DocumentVersion v = versions.findLockedById(versionId).orElse(null);
-            if (v == null) {
+            if (Objects.isNull(v)) {
                 log.warn("Processing job {} for unknown version {}: ignored", messageId, versionId);
                 return false;
             }
             if (v.getStatus() != DocumentVersionStatus.UPLOADED) {
-                log.info("Processing job {}: version {} is {}, not UPLOADED: ignored", messageId, versionId, v.getStatus());
+                log.info(
+                        "Processing job {}: version {} is {}, not UPLOADED: ignored",
+                        messageId,
+                        versionId,
+                        v.getStatus());
                 return false;
             }
             v.setStatus(DocumentVersionStatus.PROCESSING);
@@ -85,7 +90,7 @@ public class DocumentProcessingServiceImpl implements DocumentProcessingService 
         List<Interrupted> interrupted = tx.execute(s -> versions.findByStatus(DocumentVersionStatus.PROCESSING).stream()
                 .map(v -> new Interrupted(v.getId(), v.getDocument().getHouseholdId()))
                 .toList());
-        if (interrupted == null || interrupted.isEmpty()) return;
+        if (Objects.isNull(interrupted) || interrupted.isEmpty()) return;
         log.info("Resuming {} document version(s) interrupted by a restart", interrupted.size());
         for (Interrupted i : interrupted) submit(i.versionId(), i.householdId(), Ids.next());
     }

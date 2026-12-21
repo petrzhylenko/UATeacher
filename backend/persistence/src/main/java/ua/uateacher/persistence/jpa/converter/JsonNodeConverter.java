@@ -2,6 +2,7 @@ package ua.uateacher.persistence.jpa.converter;
 
 import jakarta.persistence.AttributeConverter;
 import jakarta.persistence.Converter;
+import java.util.Objects;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -12,11 +13,11 @@ public class JsonNodeConverter implements AttributeConverter<JsonNode, String> {
 
     @Override
     public String convertToDatabaseColumn(JsonNode value) {
-        return value == null ? null : JSON.writeValueAsString(value);
+        return Objects.isNull(value) ? null : JSON.writeValueAsString(value);
     }
 
     @Override
     public JsonNode convertToEntityAttribute(String column) {
-        return column == null ? null : JSON.readTree(column);
+        return Objects.isNull(column) ? null : JSON.readTree(column);
     }
 }

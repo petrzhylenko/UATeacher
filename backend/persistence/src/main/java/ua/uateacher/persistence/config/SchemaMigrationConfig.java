@@ -1,6 +1,7 @@
 package ua.uateacher.persistence.config;
 
 import java.util.List;
+import java.util.Objects;
 import javax.sql.DataSource;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -40,7 +41,7 @@ public class SchemaMigrationConfig implements InitializingBean {
     @ConfigurationProperties("uat.db.migrations")
     public record Props(Boolean enabled, Boolean cleanBeforeMigrate) {
         public boolean on() {
-            return enabled == null || enabled;
+            return Objects.isNull(enabled) || enabled;
         }
     }
 

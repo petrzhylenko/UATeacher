@@ -5,7 +5,6 @@ import static ua.uateacher.common.exception.ExceptionUtils.notFound;
 
 import java.util.Objects;
 import java.util.UUID;
-import ua.uateacher.common.exception.ErrorCode;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -22,6 +21,7 @@ import ua.uateacher.common.dto.CreateCurriculumRequest;
 import ua.uateacher.common.dto.CreateCurriculumVersionRequest;
 import ua.uateacher.common.dto.UpdateCompetencyRequest;
 import ua.uateacher.common.dto.UpdateCurriculumNodeRequest;
+import ua.uateacher.common.exception.ErrorCode;
 import ua.uateacher.common.security.RequestContext;
 import ua.uateacher.common.util.Ids;
 import ua.uateacher.persistence.jpa.entity.Competency;
@@ -73,8 +73,7 @@ public class CurriculumEditServiceImpl implements CurriculumEditService {
     @Override
     @Transactional
     public UUID createVersion(UUID curriculumId, CreateCurriculumVersionRequest c) {
-        curricula.findVisible(curriculumId, RequestContext.householdId())
-                .orElseThrow(() -> notFound("Curriculum"));
+        curricula.findVisible(curriculumId, RequestContext.householdId()).orElseThrow(() -> notFound("Curriculum"));
         try {
             CurriculumVersion v = versions.saveAndFlush(CurriculumVersion.builder()
                     .id(Ids.next())
@@ -97,7 +96,12 @@ public class CurriculumEditServiceImpl implements CurriculumEditService {
         validator.requireGradeRange(c.gradeFrom(), c.gradeTo());
         UUID id = support.insertSubject(versionId, subject.getId(), c.gradeFrom(), c.gradeTo())
                 .getId();
-        log.info("Subject {} (grades {}-{}) added to version {}", subject.getCode(), c.gradeFrom(), c.gradeTo(), versionId);
+        log.info(
+                "Subject {} (grades {}-{}) added to version {}",
+                subject.getCode(),
+                c.gradeFrom(),
+                c.gradeTo(),
+                versionId);
         return id;
     }
 

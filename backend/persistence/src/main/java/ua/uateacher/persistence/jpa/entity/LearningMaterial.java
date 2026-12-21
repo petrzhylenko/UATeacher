@@ -1,7 +1,6 @@
 package ua.uateacher.persistence.jpa.entity;
 
 import jakarta.persistence.Column;
-import jakarta.persistence.Convert;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
@@ -12,8 +11,6 @@ import jakarta.persistence.JoinTable;
 import jakarta.persistence.ManyToMany;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
-import jakarta.persistence.Version;
-import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.HashSet;
 import java.util.Set;
@@ -23,15 +20,9 @@ import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
-import org.hibernate.annotations.ColumnTransformer;
 import org.hibernate.annotations.CreationTimestamp;
-import org.hibernate.annotations.UpdateTimestamp;
-import tools.jackson.databind.JsonNode;
 import ua.uateacher.common.domain.MaterialKind;
 import ua.uateacher.common.domain.MaterialStatus;
-import ua.uateacher.persistence.jpa.converter.ActorConverter;
-import ua.uateacher.persistence.jpa.converter.JsonNodeConverter;
-import ua.uateacher.persistence.jpa.converter.StringListConverter;
 
 @Entity
 @Table(schema = "content", name = "learning_material")
@@ -43,13 +34,23 @@ import ua.uateacher.persistence.jpa.converter.StringListConverter;
 public class LearningMaterial {
     @Id
     private UUID id;
+
     private UUID householdId;
+
+    @Column(name = "document_version_id")
     private UUID documentVersionId;
+
+    @Column(name = "subject_id")
     private UUID subjectId;
+
     private Integer grade;
+
+    @Column(name = "parent_material_id")
     private UUID parentMaterialId;
+
     @Enumerated(EnumType.STRING)
     private MaterialKind kind;
+
     private String title;
     private String label;
     private int ordinal;
@@ -57,9 +58,12 @@ public class LearningMaterial {
     private int lastPage;
     private String textContent;
     private String summary;
+
     @Enumerated(EnumType.STRING)
     private MaterialStatus status;
+
     private UUID createdFromProposalId;
+
     @CreationTimestamp
     @Column(updatable = false)
     private Instant createdAt;

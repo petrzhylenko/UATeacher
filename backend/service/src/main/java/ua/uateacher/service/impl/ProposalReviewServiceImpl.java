@@ -93,7 +93,7 @@ public class ProposalReviewServiceImpl implements ProposalReviewService {
         reviewValidator.requireDecidable(p, expectedVersion);
         ProposalStatus before = p.getStatus();
         p.setStatus(status);
-        if (edited != null) p.setEditedPayload(edited);
+        if (Objects.nonNull(edited)) p.setEditedPayload(edited);
         p.setDecidedByParentId(RequestContext.actor().uuid());
         p.setDecidedAt(clock.instant());
         Proposal saved = proposals.saveAndFlush(p);

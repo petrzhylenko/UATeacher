@@ -37,7 +37,7 @@ public class ExceptionUtils {
     }
 
     public DomainException notFound(String what) {
-        return exception(ErrorCode.RESOURCE_NOT_FOUND, what);
+        return exception(ErrorCode.NOT_FOUND, what);
     }
 
     public DomainException stale() {

@@ -30,6 +30,7 @@ public interface CompetencyDependencyRepository
     Integer lockGraph();
 
     @Modifying(flushAutomatically = true, clearAutomatically = true)
-    @Query("delete from CompetencyDependency d where d.competencyId = :competencyId or d.prerequisiteId = :competencyId")
+    @Query(
+            "delete from CompetencyDependency d where d.competencyId = :competencyId or d.prerequisiteId = :competencyId")
     int deleteTouching(UUID competencyId);
 }

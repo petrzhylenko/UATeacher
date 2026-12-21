@@ -6,6 +6,7 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.UUID;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
@@ -59,7 +60,7 @@ public class CurriculumQueryServiceImpl implements CurriculumQueryService {
                 c.getKind().name(),
                 c.getAuthors(),
                 c.getIssuer(),
-                c.getHouseholdId() == null,
+                Objects.isNull(c.getHouseholdId()),
                 versions.findByCurriculumIdOrderByCreatedAtDesc(c.getId()).stream()
                         .map(this::summary)
                         .toList());
@@ -79,9 +80,11 @@ public class CurriculumQueryServiceImpl implements CurriculumQueryService {
     public CurriculumVersionResponse version(UUID versionId) {
         OwnedVersion ov = support.loadVersion(versionId);
         CurriculumVersion v = ov.version();
-        List<CurriculumSubject> subjectsOfVersion = new ArrayList<>(curriculumSubjects.findByCurriculumVersionId(versionId));
-        subjectsOfVersion.sort(Comparator.comparing((CurriculumSubject s) -> s.getSubject().getNameUk())
-                .thenComparing(CurriculumSubject::getGradeFrom));
+        List<CurriculumSubject> subjectsOfVersion =
+                new ArrayList<>(curriculumSubjects.findByCurriculumVersionId(versionId));
+        subjectsOfVersion.sort(
+                Comparator.comparing((CurriculumSubject s) -> s.getSubject().getNameUk())
+                        .thenComparing(CurriculumSubject::getGradeFrom));
         return CurriculumVersionResponse.builder()
                 .id(v.getId())
                 .curriculumId(v.getCurriculumId())
@@ -97,11 +100,12 @@ public class CurriculumQueryServiceImpl implements CurriculumQueryService {
     }
 
     private CurriculumSubjectTreeResponse subjectTree(CurriculumSubject cs) {
-        Map<UUID, List<CompetencyResponse>> byNode = competencies.findByCurriculumSubjectIdOrderByCode(cs.getId()).stream()
-                .collect(Collectors.groupingBy(
-                        Competency::getNodeId,
-                        LinkedHashMap::new,
-                        Collectors.mapping(mapper::competency, Collectors.toList())));
+        Map<UUID, List<CompetencyResponse>> byNode =
+                competencies.findByCurriculumSubjectIdOrderByCode(cs.getId()).stream()
+                        .collect(Collectors.groupingBy(
+                                Competency::getNodeId,
+                                LinkedHashMap::new,
+                                Collectors.mapping(mapper::competency, Collectors.toList())));
         Map<UUID, List<CurriculumNode>> children = new HashMap<>();
         for (CurriculumNode n : nodes.findByCurriculumSubjectIdOrderByPath(cs.getId()))
             children.computeIfAbsent(n.getParentId(), k -> new ArrayList<>()).add(n);

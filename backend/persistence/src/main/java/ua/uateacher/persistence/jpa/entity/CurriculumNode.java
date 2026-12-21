@@ -8,15 +8,8 @@ import jakarta.persistence.Enumerated;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
-import jakarta.persistence.JoinTable;
-import jakarta.persistence.ManyToMany;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
-import jakarta.persistence.Version;
-import java.math.BigDecimal;
-import java.time.Instant;
-import java.util.HashSet;
-import java.util.Set;
 import java.util.UUID;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -24,13 +17,9 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 import org.hibernate.annotations.ColumnTransformer;
-import org.hibernate.annotations.CreationTimestamp;
-import org.hibernate.annotations.UpdateTimestamp;
 import tools.jackson.databind.JsonNode;
 import ua.uateacher.common.domain.NodeType;
-import ua.uateacher.persistence.jpa.converter.ActorConverter;
 import ua.uateacher.persistence.jpa.converter.JsonNodeConverter;
-import ua.uateacher.persistence.jpa.converter.StringListConverter;
 
 @Entity
 @Table(schema = "curriculum", name = "curriculum_node")
@@ -42,14 +31,21 @@ import ua.uateacher.persistence.jpa.converter.StringListConverter;
 public class CurriculumNode {
     @Id
     private UUID id;
+
+    @Column(name = "curriculum_subject_id")
     private UUID curriculumSubjectId;
+
+    @Column(name = "parent_id")
     private UUID parentId;
+
     @Enumerated(EnumType.STRING)
     private NodeType nodeType;
+
     private String title;
     private int ordinal;
     private Integer grade;
     private String path;
+
     @Convert(converter = JsonNodeConverter.class)
     @ColumnTransformer(write = "?::jsonb")
     private JsonNode sourceRef;

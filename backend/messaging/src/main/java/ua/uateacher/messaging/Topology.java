@@ -1,7 +1,10 @@
 package ua.uateacher.messaging;
 
+import lombok.experimental.UtilityClass;
+
 /** Exchange and queue names (ARCH-04 §6.3, ARCH-07 §6.2). Declared in {@code AmqpTopologyConfig}. */
-public final class Topology {
+@UtilityClass
+public class Topology {
     public static final String EVENTS = "uat.events";
     public static final String JOBS = "uat.jobs";
     public static final String DLX = "uat.dlx";
@@ -9,6 +12,4 @@ public final class Topology {
 
     /** Consumer queue of {@link MessageTypes#DOCUMENT_PROCESS}. */
     public static final String DOCUMENT_PROCESS_QUEUE = "content.document-process";
-
-    private Topology() {}
 }

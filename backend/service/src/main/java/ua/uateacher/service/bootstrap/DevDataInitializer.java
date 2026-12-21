@@ -37,7 +37,10 @@ public class DevDataInitializer {
             throw new IllegalStateException("uat.auth.mode=DEV_STUB is not allowed in the prod profile");
         var dev = props.dev();
         if (!households.existsById(dev.householdId())) {
-            households.save(Household.builder().id(dev.householdId()).name(dev.householdName()).build());
+            households.save(Household.builder()
+                    .id(dev.householdId())
+                    .name(dev.householdName())
+                    .build());
             log.info("Dev household {} created", dev.householdId());
         }
         if (!accounts.existsById(dev.parentId())) {

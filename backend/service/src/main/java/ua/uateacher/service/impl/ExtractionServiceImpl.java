@@ -7,6 +7,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -44,9 +45,9 @@ import ua.uateacher.service.ExtractionService;
 import ua.uateacher.service.SubjectService;
 import ua.uateacher.service.config.properties.ContentProperties;
 import ua.uateacher.service.exception.DocumentRejectedException;
-import ua.uateacher.service.model.ExtractionOutcome;
 import ua.uateacher.service.model.CompetencyView;
 import ua.uateacher.service.model.DocumentVersionView;
+import ua.uateacher.service.model.ExtractionOutcome;
 
 /**
  * Stage 2 of processing (S-04.3, S-04.4): pages go to the model in small chunks with the versioned extraction
@@ -100,7 +101,9 @@ public class ExtractionServiceImpl implements ExtractionService {
                     .build());
         });
         Pages pages = new Pages(parsed);
-        Subject subject = v.subjectId() == null ? null : subjects.find(v.subjectId()).orElse(null);
+        Subject subject = Objects.isNull(v.subjectId())
+                ? null
+                : subjects.find(v.subjectId()).orElse(null);
         try {
             Collected r = switch (kind) {
                 case PROGRAM -> program(v, run.getId(), chunks, pages, subject);
@@ -136,16 +139,17 @@ public class ExtractionServiceImpl implements ExtractionService {
 
     private Collected program(
             DocumentVersionView v, UUID runId, List<List<ParsedPage>> chunks, Pages pages, Subject subject) {
-        String feature = "Предмет: " + subjectName(subject) + "\nКласи: " + grades(v) + "\nДокумент: навчальна програма";
+        String feature =
+                "Предмет: " + subjectName(subject) + "\nКласи: " + grades(v) + "\nДокумент: навчальна програма";
         var checker = new ProgramCandidates(pages, v.gradeFrom(), v.gradeTo());
         List<Candidate> out = new ArrayList<>();
         int failed = 0;
         for (List<ParsedPage> chunk : chunks) {
             LlmResult r =
                     call(v, PROGRAM_PROMPT, feature, chunk, "Витягни очікувані результати навчання з цих сторінок.");
-            if (r == null) failed++;
+            if (Objects.isNull(r)) failed++;
             else out.addAll(checker.from(r.json(), pageNumbers(chunk), r.invocationId()));
-            chunkDone(runId, r == null);
+            chunkDone(runId, Objects.isNull(r));
         }
         return new Collected(out, failed);
     }
@@ -154,10 +158,9 @@ public class ExtractionServiceImpl implements ExtractionService {
             DocumentVersionView v, UUID runId, List<List<ParsedPage>> chunks, Pages pages, Subject subject) {
         Map<String, UUID> refs = new LinkedHashMap<>();
         StringBuilder outcomes = new StringBuilder();
-        if (subject != null) {
+        if (Objects.nonNull(subject)) {
             List<CompetencyView> list = new ArrayList<>();
-            for (int g = v.gradeFrom(); g <= v.gradeTo(); g++)
-                list.addAll(competencies.active(subject.getId(), g));
+            for (int g = v.gradeFrom(); g <= v.gradeTo(); g++) list.addAll(competencies.active(subject.getId(), g));
             int i = 1;
             for (CompetencyView c : list) {
                 String ref = "C" + i++;
@@ -179,9 +182,9 @@ public class ExtractionServiceImpl implements ExtractionService {
         int failed = 0;
         for (List<ParsedPage> chunk : chunks) {
             LlmResult r = call(v, TEXTBOOK_PROMPT, feature, chunk, "Виділи уроки та матеріали на цих сторінках.");
-            if (r == null) failed++;
+            if (Objects.isNull(r)) failed++;
             else merger.add(r.json(), pageNumbers(chunk), r.invocationId());
-            chunkDone(runId, r == null);
+            chunkDone(runId, Objects.isNull(r));
         }
         return new Collected(merger.candidates(pages, refs, v.singleGrade()), failed);
     }
@@ -199,7 +202,9 @@ public class ExtractionServiceImpl implements ExtractionService {
                 .relatedEntityType("DocumentVersion")
                 .relatedEntityId(v.id());
         for (ParsedPage p : chunk) {
-            String text = p.text() == null || p.text().isBlank() ? "(на сторінці немає розпізнаного тексту)" : p.text();
+            String text = Objects.isNull(p.text()) || p.text().isBlank()
+                    ? "(на сторінці немає розпізнаного тексту)"
+                    : p.text();
             String source = p.source() == PageSource.VISION ? "transcription" : "text_layer";
             b.part(ContentPart.text(PromptGuard.untrusted(
                     "document_page", "number=\"" + p.page() + "\" source=\"" + source + "\"", text)));
@@ -235,7 +240,7 @@ public class ExtractionServiceImpl implements ExtractionService {
                 .sourceQuote(c.sourceQuote())
                 .quoteVerified(c.quoteVerified())
                 .confidence(
-                        c.confidence() == null
+                        Objects.isNull(c.confidence())
                                 ? null
                                 : BigDecimal.valueOf(Math.clamp(c.confidence(), 0.0, 1.0))
                                         .setScale(3, RoundingMode.HALF_UP))
@@ -263,7 +268,7 @@ public class ExtractionServiceImpl implements ExtractionService {
     }
 
     private static String subjectName(Subject s) {
-        return s == null ? "не вказано" : s.getNameUk();
+        return Objects.isNull(s) ? "не вказано" : s.getNameUk();
     }
 
     private static String grades(DocumentVersionView v) {

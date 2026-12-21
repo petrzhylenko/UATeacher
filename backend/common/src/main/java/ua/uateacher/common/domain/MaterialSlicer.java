@@ -2,16 +2,17 @@ package ua.uateacher.common.domain;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
+import lombok.experimental.UtilityClass;
 
 /**
  * Cuts a lesson's page text into the texts of its materials, deterministically: each material runs from its
  * quote to the next material's quote (D-58: the material text is the textbook's text, not a model's rewrite).
  * A material whose quote is not found gets the text of its page.
  */
-public final class MaterialSlicer {
+@UtilityClass
+public class MaterialSlicer {
     public record Piece(int index, String text) {}
-
-    private MaterialSlicer() {}
 
     public static List<Piece> slice(Pages.Range range, List<Integer> pagesOfMaterials, List<String> quotes) {
         int n = quotes.size();
@@ -64,9 +65,9 @@ public final class MaterialSlicer {
     private static String pageText(Pages.Range range, int page) {
         var offs = range.pageOffsets();
         Integer start = offs.get(page);
-        if (start == null) return "";
+        if (Objects.isNull(start)) return "";
         var next = offs.higherEntry(page);
-        int end = next == null ? range.text().length() : next.getValue();
+        int end = Objects.isNull(next) ? range.text().length() : next.getValue();
         return range.text().substring(start, end).strip();
     }
 }

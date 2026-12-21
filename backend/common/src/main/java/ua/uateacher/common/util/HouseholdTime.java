@@ -5,12 +5,12 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.time.ZonedDateTime;
+import lombok.experimental.UtilityClass;
 
 /** Conversions in the household timezone, DST-aware (X2). Default zone Europe/Kyiv. */
-public final class HouseholdTime {
+@UtilityClass
+public class HouseholdTime {
     public static final ZoneId DEFAULT_ZONE = ZoneId.of("Europe/Kyiv");
-
-    private HouseholdTime() {}
 
     public static LocalDate today(Instant now, ZoneId zone) {
         return now.atZone(zone).toLocalDate();

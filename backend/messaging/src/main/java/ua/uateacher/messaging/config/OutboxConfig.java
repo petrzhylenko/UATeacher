@@ -1,11 +1,11 @@
 package ua.uateacher.messaging.config;
 
-import ua.uateacher.messaging.IntegrationMessage;
 import java.util.Map;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.modulith.events.EventExternalizationConfiguration;
 import org.springframework.modulith.events.RoutingTarget;
+import ua.uateacher.messaging.IntegrationMessage;
 
 /** Every {@link IntegrationMessage} is externalized: exchange by kind, routing key = type (ARCH-07 §3). */
 @Configuration(proxyBeanMethods = false)

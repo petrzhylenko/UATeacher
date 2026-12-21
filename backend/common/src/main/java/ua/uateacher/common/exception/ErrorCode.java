@@ -3,7 +3,6 @@ package ua.uateacher.common.exception;
 import static org.springframework.http.HttpStatus.BAD_REQUEST;
 import static org.springframework.http.HttpStatus.CONFLICT;
 import static org.springframework.http.HttpStatus.FORBIDDEN;
-import static org.springframework.http.HttpStatus.NOT_FOUND;
 import static org.springframework.http.HttpStatus.PRECONDITION_FAILED;
 import static org.springframework.http.HttpStatus.UNSUPPORTED_MEDIA_TYPE;
 
@@ -20,7 +19,7 @@ import org.springframework.http.HttpStatus;
 public enum ErrorCode {
     // generic
     VALIDATION_FAILED(BAD_REQUEST, "Validation failed"),
-    RESOURCE_NOT_FOUND(NOT_FOUND, "%s not found"),
+    NOT_FOUND(HttpStatus.NOT_FOUND, "%s not found"),
     STALE_VERSION(PRECONDITION_FAILED, "The resource changed; reload and retry"),
     INVALID_STATE(CONFLICT, "%s in status %s does not allow this"),
 

@@ -26,7 +26,10 @@ public class DocumentPageServiceImpl implements DocumentPageService {
     @Override
     public List<PageInfoResponse> pages(UUID versionId) {
         return parsedPages(versionId).stream()
-                .map(p -> new PageInfoResponse(p.page(), p.source().name(), p.text() == null ? 0 : p.text().length()))
+                .map(p -> new PageInfoResponse(
+                        p.page(),
+                        p.source().name(),
+                        Objects.isNull(p.text()) ? 0 : p.text().length()))
                 .toList();
     }
 

@@ -3,6 +3,7 @@ package ua.uateacher.messaging;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import java.time.Instant;
 import java.util.Map;
+import java.util.Objects;
 import java.util.UUID;
 import ua.uateacher.common.domain.Actor;
 
@@ -38,7 +39,7 @@ public record IntegrationMessage(
 
     /** A payload value as UUID (payload values travel as strings). */
     public UUID payloadId(String key) {
-        Object v = payload == null ? null : payload.get(key);
-        return v == null ? null : UUID.fromString(v.toString());
+        Object v = Objects.isNull(payload) ? null : payload.get(key);
+        return Objects.isNull(v) ? null : UUID.fromString(v.toString());
     }
 }

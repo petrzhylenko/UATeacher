@@ -1,7 +1,6 @@
 package ua.uateacher.integration.llm;
 
 import java.util.List;
-import ua.uateacher.integration.llm.ContentPart;
 
 /** Provider SPI behind the gateway (S-05.1). Implementations: Claude (SDK) and a fake for tests. */
 public interface LlmProvider {

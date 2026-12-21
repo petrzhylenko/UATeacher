@@ -59,8 +59,11 @@ subprojects {
 
     tasks.withType<JavaCompile>().configureEach {
         options.encoding = "UTF-8"
-        options.compilerArgs.addAll(
-            listOf("-parameters", "-Xlint:deprecation", "-Amapstruct.defaultComponentModel=spring"))
+        options.compilerArgs.addAll(listOf("-parameters", "-Xlint:deprecation"))
+    }
+    // MapStruct runs on main sources only; mappers become Spring beans.
+    tasks.named<JavaCompile>("compileJava") {
+        options.compilerArgs.add("-Amapstruct.defaultComponentModel=spring")
     }
 
     tasks.withType<Test>().configureEach {

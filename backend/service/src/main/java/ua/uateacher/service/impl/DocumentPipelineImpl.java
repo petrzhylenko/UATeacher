@@ -1,5 +1,6 @@
 package ua.uateacher.service.impl;
 
+import java.util.Objects;
 import java.util.UUID;
 import java.util.function.Consumer;
 import lombok.RequiredArgsConstructor;
@@ -46,7 +47,8 @@ public class DocumentPipelineImpl implements DocumentPipeline {
                 dv.setParsedRef(parsed.parsedRef());
             });
             ExtractionKind kind = v.docType().extraction();
-            ExtractionOutcome outcome = kind == null ? ExtractionOutcome.NONE : extraction.run(v, kind, parsed.pages());
+            ExtractionOutcome outcome =
+                    Objects.isNull(kind) ? ExtractionOutcome.NONE : extraction.run(v, kind, parsed.pages());
             tx.executeWithoutResult(s -> {
                 DocumentVersion saved = update(versionId, dv -> {
                     dv.setStatus(DocumentVersionStatus.EXTRACTED);

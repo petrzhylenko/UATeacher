@@ -2,6 +2,7 @@ package ua.uateacher.messaging.producer;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Objects;
 import java.util.UUID;
 import lombok.Builder;
 import lombok.RequiredArgsConstructor;
@@ -58,8 +59,9 @@ public class DocumentEventProducer {
         payload.put("docType", a.docType());
         payload.put("appliedProposals", a.appliedProposals());
         payload.put("materialsCreated", a.materialsCreated());
-        if (a.subjectId() != null) payload.put("subjectId", a.subjectId().toString());
-        if (a.curriculumVersionId() != null)
+        if (Objects.nonNull(a.subjectId()))
+            payload.put("subjectId", a.subjectId().toString());
+        if (Objects.nonNull(a.curriculumVersionId()))
             payload.put("curriculumVersionId", a.curriculumVersionId().toString());
         outbox.event(MessageTypes.DOCUMENT_VERSION_ACTIVATED, AGGREGATE, a.versionId(), a.aggregateVersion(), payload);
     }

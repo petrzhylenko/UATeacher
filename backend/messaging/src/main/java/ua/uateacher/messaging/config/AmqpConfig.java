@@ -1,10 +1,10 @@
 package ua.uateacher.messaging.config;
 
-import ua.uateacher.messaging.IntegrationMessage;
 import org.springframework.amqp.support.converter.JacksonJsonMessageConverter;
 import org.springframework.amqp.support.converter.MessageConverter;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import ua.uateacher.messaging.IntegrationMessage;
 
 @Configuration(proxyBeanMethods = false)
 public class AmqpConfig {

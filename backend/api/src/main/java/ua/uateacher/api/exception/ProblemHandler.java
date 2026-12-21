@@ -4,6 +4,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import java.net.URI;
 import java.util.List;
 import java.util.Locale;
+import java.util.Objects;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.dao.OptimisticLockingFailureException;
@@ -72,7 +73,7 @@ public class ProblemHandler {
     ResponseEntity<ProblemDetail> framework(Exception e, HttpServletRequest req) {
         HttpStatus status = HttpStatus.resolve(
                 ((org.springframework.web.ErrorResponse) e).getStatusCode().value());
-        if (status == null) status = HttpStatus.BAD_REQUEST;
+        if (Objects.isNull(status)) status = HttpStatus.BAD_REQUEST;
         String code = switch (status) {
             case NOT_FOUND -> "NOT_FOUND";
             case METHOD_NOT_ALLOWED -> "METHOD_NOT_ALLOWED";
@@ -99,14 +100,14 @@ public class ProblemHandler {
         p.setProperty("code", code);
         if (!violations.isEmpty()) p.setProperty("errors", violations);
         var corr = RequestContext.correlationId();
-        if (corr != null) p.setProperty("correlationId", corr.toString());
+        if (Objects.nonNull(corr)) p.setProperty("correlationId", corr.toString());
         return ResponseEntity.status(status)
                 .contentType(org.springframework.http.MediaType.APPLICATION_PROBLEM_JSON)
                 .body(p);
     }
 
     private static String toCode(String beanValidationCode) {
-        if (beanValidationCode == null) return "INVALID";
+        if (Objects.isNull(beanValidationCode)) return "INVALID";
         return switch (beanValidationCode) {
             case "NotNull", "NotBlank", "NotEmpty" -> "REQUIRED";
             case "Size", "Max", "Min" -> "OUT_OF_RANGE";

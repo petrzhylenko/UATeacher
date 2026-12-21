@@ -5,7 +5,4 @@ import java.util.Map;
 
 /** Status of a version for the review screen: the version, proposal counts by status and runs. */
 public record VersionStatusResponse(
-        DocumentVersionResponse version,
-        Map<String,
-        Integer> proposalCounts,
-        List<ExtractionRunResponse> runs) {}
+        DocumentVersionResponse version, Map<String, Integer> proposalCounts, List<ExtractionRunResponse> runs) {}

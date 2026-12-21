@@ -86,12 +86,16 @@ public class DocumentUploadServiceImpl implements DocumentUploadService {
     @Override
     @Transactional
     public UploadedResponse uploadNewVersion(UUID documentId, byte[] bytes) {
-        documents.findByIdAndHouseholdId(documentId, RequestContext.householdId())
+        documents
+                .findByIdAndHouseholdId(documentId, RequestContext.householdId())
                 .orElseThrow(() -> notFound("Document"));
         validator.validateFile(bytes);
         UUID versionId = addVersion(documentId, bytes);
         audit.record(AuditEntry.of(
-                "DOCUMENT_VERSION_UPLOADED", "Document", documentId, Map.of("documentVersionId", versionId.toString())));
+                "DOCUMENT_VERSION_UPLOADED",
+                "Document",
+                documentId,
+                Map.of("documentVersionId", versionId.toString())));
         log.info("New version {} of document {} uploaded ({} bytes)", versionId, documentId, bytes.length);
         return new UploadedResponse(documentId, versionId);
     }

@@ -1,7 +1,7 @@
 package ua.uateacher.integration.config;
 
-import ua.uateacher.integration.config.properties.S3Properties;
 import java.net.URI;
+import java.util.Objects;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -12,6 +12,7 @@ import software.amazon.awssdk.core.checksums.ResponseChecksumValidation;
 import software.amazon.awssdk.regions.Region;
 import software.amazon.awssdk.services.s3.S3Client;
 import software.amazon.awssdk.services.s3.S3Configuration;
+import ua.uateacher.integration.config.properties.S3Properties;
 
 @Configuration(proxyBeanMethods = false)
 @EnableConfigurationProperties(S3Properties.class)
@@ -20,7 +21,7 @@ class S3Config {
     S3Client s3Client(S3Properties p) {
         return S3Client.builder()
                 .endpointOverride(URI.create(p.endpoint()))
-                .region(Region.of(p.region() == null ? "us-east-1" : p.region()))
+                .region(Region.of(Objects.requireNonNullElse(p.region(), "us-east-1")))
                 .credentialsProvider(
                         StaticCredentialsProvider.create(AwsBasicCredentials.create(p.accessKey(), p.secretKey())))
                 .serviceConfiguration(

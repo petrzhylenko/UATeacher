@@ -6,6 +6,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.UUID;
 import tools.jackson.databind.JsonNode;
 
@@ -65,7 +66,7 @@ public final class TextbookCandidates {
 
     private void merge(Lesson x) {
         Lesson prev = lessons.isEmpty() ? null : lessons.getLast();
-        boolean continuation = prev != null
+        boolean continuation = Objects.nonNull(prev)
                 && (prev.issues.contains(CONTINUES_AFTER) || x.issues.contains(STARTS_BEFORE))
                 && (x.title.isEmpty() || same(prev.title, x.title) || x.issues.contains(STARTS_BEFORE))
                 && x.firstPage <= prev.lastPage + 1;
@@ -82,8 +83,8 @@ public final class TextbookCandidates {
         prev.issues.addAll(x.issues);
         if (prev.title.isEmpty()) prev.title = x.title;
         if (prev.label.isEmpty()) prev.label = x.label;
-        if (x.confidence != null)
-            prev.confidence = prev.confidence == null ? x.confidence : Math.min(prev.confidence, x.confidence);
+        if (Objects.nonNull(x.confidence))
+            prev.confidence = Objects.isNull(prev.confidence) ? x.confidence : Math.min(prev.confidence, x.confidence);
     }
 
     /**
@@ -105,7 +106,7 @@ public final class TextbookCandidates {
             List<String> refs = new ArrayList<>();
             for (String r : l.refs) {
                 UUID id = refToCompetency.get(r);
-                if (id == null) {
+                if (Objects.isNull(id)) {
                     if (!issues.contains(UNKNOWN_REF)) issues.add(UNKNOWN_REF);
                 } else if (!ids.contains(id.toString())) {
                     ids.add(id.toString());

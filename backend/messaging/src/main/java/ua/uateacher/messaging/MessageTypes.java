@@ -1,7 +1,10 @@
 package ua.uateacher.messaging;
 
+import lombok.experimental.UtilityClass;
+
 /** Message types (routing keys) of ARCH-07 §8. */
-public final class MessageTypes {
+@UtilityClass
+public class MessageTypes {
     /** Job: parse and extract one uploaded document version. */
     public static final String DOCUMENT_PROCESS = "content.document.process";
     /** Event: parsing and extraction finished; proposals await review. */
@@ -14,6 +17,4 @@ public final class MessageTypes {
     public static final String CURRICULUM_VERSION_ACTIVATED = "curriculum.version.activated";
     /** Event: an ACTIVE curriculum version was replaced. */
     public static final String CURRICULUM_VERSION_RETIRED = "curriculum.version.retired";
-
-    private MessageTypes() {}
 }

@@ -1,5 +1,6 @@
 package ua.uateacher.service.model;
 
+import java.util.Objects;
 import java.util.UUID;
 import ua.uateacher.common.domain.DocType;
 import ua.uateacher.common.domain.DocumentVersionStatus;
@@ -38,16 +39,16 @@ public record DocumentVersionView(Document document, DocumentVersion version) {
 
     /** Lower grade; 1 when the document has none. */
     public int gradeFrom() {
-        return document.getGradeFrom() == null ? 1 : document.getGradeFrom();
+        return Objects.requireNonNullElse(document.getGradeFrom(), 1);
     }
 
     /** Upper grade; equals {@link #gradeFrom()} when the document has none. */
     public int gradeTo() {
-        return document.getGradeTo() == null ? gradeFrom() : document.getGradeTo();
+        return Objects.requireNonNullElse(document.getGradeTo(), gradeFrom());
     }
 
     /** The single grade of the document, or null for a range. */
     public Integer singleGrade() {
-        return gradeFrom() == gradeTo() && document.getGradeFrom() != null ? gradeFrom() : null;
+        return gradeFrom() == gradeTo() && Objects.nonNull(document.getGradeFrom()) ? gradeFrom() : null;
     }
 }

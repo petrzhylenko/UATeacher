@@ -55,7 +55,10 @@ class ProgramProposalApplier extends AbstractProposalApplier {
                     .build());
             markApplied(p, id);
         }
-        log.info("{} competencies applied to DRAFT curriculum version {}", accepted.size(), target.curriculumVersionId());
+        log.info(
+                "{} competencies applied to DRAFT curriculum version {}",
+                accepted.size(),
+                target.curriculumVersionId());
         return new ApplyResult(target.curriculumVersionId(), 0);
     }
 }

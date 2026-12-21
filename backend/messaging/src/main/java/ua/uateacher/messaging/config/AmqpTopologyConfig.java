@@ -16,7 +16,10 @@ import ua.uateacher.messaging.Topology;
 public class AmqpTopologyConfig {
     /** A durable quorum queue for one consumer, dead-lettering to {@link Topology#DLX}. */
     static Queue consumerQueue(String name) {
-        return QueueBuilder.durable(name).quorum().deadLetterExchange(Topology.DLX).build();
+        return QueueBuilder.durable(name)
+                .quorum()
+                .deadLetterExchange(Topology.DLX)
+                .build();
     }
 
     @Bean

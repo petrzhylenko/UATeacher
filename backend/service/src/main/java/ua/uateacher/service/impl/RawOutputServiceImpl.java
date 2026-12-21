@@ -1,6 +1,7 @@
 package ua.uateacher.service.impl;
 
 import java.time.Clock;
+import java.util.Objects;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -24,7 +25,9 @@ public class RawOutputServiceImpl implements RawOutputService {
                 1,
                 clock.instant(),
                 o.kind(),
-                new AiAnalysisResult.OwnerRef(o.ownerType(), o.ownerId() == null ? null : o.ownerId().toString()),
+                new AiAnalysisResult.OwnerRef(
+                        o.ownerType(),
+                        Objects.isNull(o.ownerId()) ? null : o.ownerId().toString()),
                 o.promptVersion(),
                 o.invocationId().toString(),
                 o.rawOutput(),

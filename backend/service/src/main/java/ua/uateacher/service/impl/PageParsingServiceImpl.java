@@ -2,30 +2,31 @@ package ua.uateacher.service.impl;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
+import ua.uateacher.common.domain.Buckets;
+import ua.uateacher.common.domain.MediaKind;
+import ua.uateacher.common.domain.PageSource;
+import ua.uateacher.common.domain.ParsedPage;
+import ua.uateacher.common.domain.Retention;
+import ua.uateacher.common.domain.TextQuality;
+import ua.uateacher.common.security.RequestContext;
 import ua.uateacher.integration.llm.AiException;
 import ua.uateacher.integration.llm.ContentPart;
 import ua.uateacher.integration.llm.Effort;
 import ua.uateacher.integration.llm.LlmRequest;
 import ua.uateacher.integration.llm.ModelTier;
-import ua.uateacher.common.domain.PageSource;
-import ua.uateacher.common.domain.ParsedPage;
-import ua.uateacher.common.domain.TextQuality;
-import ua.uateacher.service.model.DocumentVersionView;
 import ua.uateacher.integration.pdf.PdfParser;
-import ua.uateacher.service.config.properties.ContentProperties;
-import ua.uateacher.common.security.RequestContext;
-import ua.uateacher.common.domain.Buckets;
-import ua.uateacher.common.domain.MediaKind;
-import ua.uateacher.common.domain.Retention;
 import ua.uateacher.service.AiGateway;
 import ua.uateacher.service.MediaService;
 import ua.uateacher.service.PageParsingService;
 import ua.uateacher.service.ParsedDocumentService;
+import ua.uateacher.service.config.properties.ContentProperties;
 import ua.uateacher.service.exception.DocumentRejectedException;
+import ua.uateacher.service.model.DocumentVersionView;
 import ua.uateacher.service.model.ParseResult;
 
 /**
@@ -57,10 +58,16 @@ public class PageParsingServiceImpl implements PageParsingService {
         } catch (PdfParser.InvalidPdfException e) {
             throw new DocumentRejectedException("PDF_UNREADABLE", e.getMessage());
         }
-        if (count > props.maxPagesOr()) throw new DocumentRejectedException("TOO_MANY_PAGES", count + " pages > " + props.maxPagesOr());
+        if (count > props.maxPagesOr())
+            throw new DocumentRejectedException("TOO_MANY_PAGES", count + " pages > " + props.maxPagesOr());
         if (count == 0) throw new DocumentRejectedException("PDF_EMPTY", "The PDF has no pages");
 
-        log.info("Parsing document version {}: {} pages at {} dpi (vision fallback {})", v.id(), count, props.dpi(), props.vision());
+        log.info(
+                "Parsing document version {}: {} pages at {} dpi (vision fallback {})",
+                v.id(),
+                count,
+                props.dpi(),
+                props.vision());
         List<ParsedPage> pages = new ArrayList<>();
         int[] textPages = {0};
         int[] ocrPages = {0};
@@ -84,7 +91,7 @@ public class PageParsingServiceImpl implements PageParsingService {
                 source = text.isBlank() ? PageSource.NONE : PageSource.TEXT_LAYER;
                 if (props.vision()) {
                     String transcribed = transcribe(v, raw.page(), raw.png());
-                    if (transcribed != null
+                    if (Objects.nonNull(transcribed)
                             && (letters(transcribed) > letters(text)
                                     || TextQuality.cyrillicShare(transcribed) > TextQuality.cyrillicShare(text))) {
                         text = transcribed;
@@ -129,7 +136,7 @@ public class PageParsingServiceImpl implements PageParsingService {
     }
 
     static int letters(String s) {
-        if (s == null) return 0;
+        if (Objects.isNull(s)) return 0;
         int n = 0;
         for (int i = 0; i < s.length(); i++) if (Character.isLetter(s.charAt(i))) n++;
         return n;

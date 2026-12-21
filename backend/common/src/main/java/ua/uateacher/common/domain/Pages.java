@@ -2,6 +2,7 @@ package ua.uateacher.common.domain;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.TreeMap;
 
 /** Page texts by page number, with the quote checks used by both extractors. */
@@ -9,7 +10,7 @@ public final class Pages {
     private final TreeMap<Integer, String> text = new TreeMap<>();
 
     public Pages(List<ParsedPage> pages) {
-        for (ParsedPage p : pages) text.put(p.page(), p.text() == null ? "" : p.text());
+        for (ParsedPage p : pages) text.put(p.page(), Objects.requireNonNullElse(p.text(), ""));
     }
 
     public Pages(Map<Integer, String> texts) {
@@ -46,7 +47,7 @@ public final class Pages {
     public record Range(String text, TreeMap<Integer, Integer> pageOffsets) {
         public int offsetOf(int page) {
             var e = pageOffsets.floorEntry(page);
-            return e == null ? 0 : e.getValue();
+            return Objects.isNull(e) ? 0 : e.getValue();
         }
     }
 }

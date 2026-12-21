@@ -1,5 +1,6 @@
 package ua.uateacher.service.impl;
 
+import java.util.Objects;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -23,7 +24,7 @@ public class ModelInvocationServiceImpl implements ModelInvocationService {
                 "Model call {} {} {} attempt {}: {} in {} ms, tokens in/out {}/{}, cost {} USD",
                 i.getId(),
                 i.getPromptVersion(),
-                i.getServedModel() != null ? i.getServedModel() : i.getModel(),
+                Objects.requireNonNullElse(i.getServedModel(), i.getModel()),
                 i.getAttempt(),
                 i.getStatus(),
                 i.getLatencyMs(),

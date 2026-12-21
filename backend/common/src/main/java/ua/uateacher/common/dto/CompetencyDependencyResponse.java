@@ -4,8 +4,4 @@ import java.util.UUID;
 
 /** "competencyId requires prerequisiteId". */
 public record CompetencyDependencyResponse(
-        UUID id,
-        UUID competencyId,
-        UUID prerequisiteId,
-        String strength,
-        String origin) {}
+        UUID id, UUID competencyId, UUID prerequisiteId, String strength, String origin) {}

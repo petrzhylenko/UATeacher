@@ -11,11 +11,10 @@ import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
-import ua.uateacher.common.security.AuthMode;
-import ua.uateacher.service.config.properties.AuthProperties;
 import ua.uateacher.common.domain.Actor;
+import ua.uateacher.common.security.AuthMode;
 import ua.uateacher.common.security.RequestContext;
-import ua.uateacher.api.filter.CorrelationIdFilter;
+import ua.uateacher.service.config.properties.AuthProperties;
 
 /**
  * Establishes the actor and household of an {@code /api/**} request. With {@code DEV_STUB} the actor is the

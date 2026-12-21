@@ -1,6 +1,7 @@
 package ua.uateacher.persistence.jpa.repository;
 
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -28,7 +29,7 @@ public interface CurriculumNodeRepository extends JpaRepository<CurriculumNode, 
     int nextChildOrdinal(UUID parentId);
 
     default int nextOrdinal(UUID curriculumSubjectId, UUID parentId) {
-        return parentId == null ? nextTopLevelOrdinal(curriculumSubjectId) : nextChildOrdinal(parentId);
+        return Objects.isNull(parentId) ? nextTopLevelOrdinal(curriculumSubjectId) : nextChildOrdinal(parentId);
     }
 
     boolean existsByParentId(UUID parentId);

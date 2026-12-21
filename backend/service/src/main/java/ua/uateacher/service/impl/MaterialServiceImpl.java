@@ -45,12 +45,15 @@ public class MaterialServiceImpl implements MaterialService {
         LearningMaterial m = materials
                 .findByIdAndHouseholdId(id, RequestContext.householdId())
                 .orElseThrow(() -> notFound("LearningMaterial"));
-        List<CompetencyView> linked = competencies
-                .byIds(m.getCompetencies().stream().map(Competency::getId).toList())
-                .values()
-                .stream()
-                .sorted(Comparator.comparing(CompetencyView::code))
-                .toList();
+        List<CompetencyView> linked =
+                competencies
+                        .byIds(m.getCompetencies().stream()
+                                .map(Competency::getId)
+                                .toList())
+                        .values()
+                        .stream()
+                        .sorted(Comparator.comparing(CompetencyView::code))
+                        .toList();
         return new MaterialDetailResponse(
                 mapper.material(m),
                 m.getTextContent(),

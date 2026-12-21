@@ -53,7 +53,8 @@ public class CurriculumValidator {
         if (grade < cs.getGradeFrom() || grade > cs.getGradeTo())
             throw exception(
                     ErrorCode.GRADE_OUT_OF_RANGE,
-                    List.of(new FieldViolation("grade", "RANGE", Map.of("min", cs.getGradeFrom(), "max", cs.getGradeTo()))),
+                    List.of(new FieldViolation(
+                            "grade", "RANGE", Map.of("min", cs.getGradeFrom(), "max", cs.getGradeTo()))),
                     grade,
                     cs.getGradeFrom(),
                     cs.getGradeTo());

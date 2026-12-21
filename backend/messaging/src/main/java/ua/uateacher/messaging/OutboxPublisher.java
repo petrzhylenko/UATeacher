@@ -21,7 +21,11 @@ public class OutboxPublisher {
     private final Clock clock;
 
     public IntegrationMessage event(
-            String type, String aggregateType, UUID aggregateId, Integer aggregateVersion, Map<String, Object> payload) {
+            String type,
+            String aggregateType,
+            UUID aggregateId,
+            Integer aggregateVersion,
+            Map<String, Object> payload) {
         return publish(
                 IntegrationMessage.Kind.EVENT,
                 type,

@@ -3,13 +3,15 @@ package ua.uateacher.common.domain;
 import java.nio.charset.Charset;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import lombok.experimental.UtilityClass;
 
 /**
  * Checks and repairs PDF text layers. Some textbooks embed fonts whose encoding maps Cyrillic to Latin-1
  * code points, so "Важливе" is extracted as "Âàæëèâå" (cp1251 bytes read as Latin-1). Such runs are mapped
  * back deterministically; a page that still is not mostly Cyrillic goes to vision transcription.
  */
-public final class TextQuality {
+@UtilityClass
+public class TextQuality {
     private static final Charset CP1251 = Charset.forName("windows-1251");
     /**
      * Runs of Latin-1 letters (À–ÿ, plus ² ³ ¿ º ¯ ª ´ ¥, which are cp1251's І і ї є Ї Є ґ Ґ) possibly mixed with
@@ -19,8 +21,6 @@ public final class TextQuality {
 
     private static final Pattern MOJIBAKE_RUN = Pattern.compile(
             "[" + LATIN1_UK + "][" + LATIN1_UK + "\\u0456\\u0457\\u0454\\u0491\\u0406\\u0407\\u0404\\u0490'’]*");
-
-    private TextQuality() {}
 
     /** Share of letters that are Cyrillic (0 when there are no letters). */
     public static double cyrillicShare(String text) {

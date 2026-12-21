@@ -2,6 +2,7 @@ package ua.uateacher.service.impl;
 
 import java.util.List;
 import java.util.Locale;
+import java.util.Objects;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -55,9 +56,9 @@ public class AiGatewayImpl implements AiGateway {
     @Override
     public LlmResult call(LlmRequest req) {
         PromptRegistry.Prompt prompt = registry.get(req.promptName(), req.promptVersion());
-        String model = props.claude().model(req.tier() == null ? ModelTier.PRIMARY : req.tier());
-        String schemaJson = prompt.schema() == null ? null : schemas.raw(prompt.schema());
-        Effort effort = req.effort() == null ? Effort.HIGH : req.effort();
+        String model = props.claude().model(Objects.requireNonNullElse(req.tier(), ModelTier.PRIMARY));
+        String schemaJson = Objects.isNull(prompt.schema()) ? null : schemas.raw(prompt.schema());
+        Effort effort = Objects.requireNonNullElse(req.effort(), Effort.HIGH);
         var providerRequest = new LlmProvider.Request(
                 model,
                 prompt.text(),
@@ -65,7 +66,7 @@ public class AiGatewayImpl implements AiGateway {
                 req.content(),
                 schemaJson,
                 effort.name().toLowerCase(Locale.ROOT),
-                req.maxTokens() == null ? 16000 : req.maxTokens());
+                Objects.requireNonNullElse(req.maxTokens(), 16000));
         UUID householdId = RequestContext.householdId();
         log.debug(
                 "Model call {} via {} ({}, effort {}, {} content parts) for {}:{}",
@@ -96,9 +97,12 @@ public class AiGatewayImpl implements AiGateway {
                 log(attempt, res, "REFUSED", null);
                 log.warn("Model declined {} ({})", prompt.id(), res.refusalCategory());
                 throw new AiException(
-                        AiException.Reason.REFUSED, "Model declined (" + res.refusalCategory() + ")", attempt.id(), null);
+                        AiException.Reason.REFUSED,
+                        "Model declined (" + res.refusalCategory() + ")",
+                        attempt.id(),
+                        null);
             }
-            if (schemaJson == null) {
+            if (Objects.isNull(schemaJson)) {
                 log(attempt, res, "OK", null);
                 return new LlmResult(attempt.id(), res.text(), null, res.servedModel(), res.fallbackUsed());
             }
@@ -108,7 +112,7 @@ public class AiGatewayImpl implements AiGateway {
                 violations = List.of("output truncated at max_tokens");
             } else {
                 try {
-                    json = JSON.readTree(res.text() == null ? "" : res.text());
+                    json = JSON.readTree(Objects.requireNonNullElse(res.text(), ""));
                     violations = schemas.validate(prompt.schema(), json);
                 } catch (JacksonException e) {
                     violations = List.of("not valid JSON: " + e.getOriginalMessage());
@@ -128,7 +132,13 @@ public class AiGatewayImpl implements AiGateway {
                     .build());
             log(attempt, res, ok ? "OK" : "INVALID_OUTPUT", trace);
             if (ok) return new LlmResult(attempt.id(), res.text(), json, res.servedModel(), res.fallbackUsed());
-            log.warn("Invalid output from {} (attempt {}/{}, trace {}): {}", prompt.id(), n, MAX_ATTEMPTS, trace, violations);
+            log.warn(
+                    "Invalid output from {} (attempt {}/{}, trace {}): {}",
+                    prompt.id(),
+                    n,
+                    MAX_ATTEMPTS,
+                    trace,
+                    violations);
             last = new AiException(
                     AiException.Reason.INVALID_OUTPUT, "Invalid model output: " + violations, attempt.id(), null);
         }
@@ -139,8 +149,14 @@ public class AiGatewayImpl implements AiGateway {
         var b = ModelInvocation.builder()
                 .id(a.id())
                 .householdId(a.householdId())
-                .agent(a.request().agent() != null ? a.request().agent().name() : a.prompt().agent())
-                .purpose(a.request().purpose() != null ? a.request().purpose() : a.prompt().purpose())
+                .agent(
+                        Objects.nonNull(a.request().agent())
+                                ? a.request().agent().name()
+                                : a.prompt().agent())
+                .purpose(
+                        Objects.nonNull(a.request().purpose())
+                                ? a.request().purpose()
+                                : a.prompt().purpose())
                 .provider(provider.name())
                 .model(a.model())
                 .promptVersion(a.prompt().id())
@@ -153,7 +169,7 @@ public class AiGatewayImpl implements AiGateway {
                 .relatedEntityType(a.request().relatedEntityType())
                 .relatedEntityId(a.request().relatedEntityId())
                 .traceRef(traceRef);
-        if (res != null) {
+        if (Objects.nonNull(res)) {
             b.servedModel(res.servedModel())
                     .inputTokens(toInt(res.inputTokens()))
                     .outputTokens(toInt(res.outputTokens()))
@@ -177,6 +193,6 @@ public class AiGatewayImpl implements AiGateway {
     }
 
     private static Integer toInt(Long v) {
-        return v == null ? null : Math.toIntExact(v);
+        return Objects.isNull(v) ? null : Math.toIntExact(v);
     }
 }

@@ -3,6 +3,7 @@ package ua.uateacher.integration.llm;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Objects;
 import java.util.concurrent.ConcurrentLinkedDeque;
 import java.util.function.Function;
 
@@ -24,7 +25,7 @@ public class FakeLlmProvider implements LlmProvider {
     public Response call(Request request) {
         requests.add(request);
         Function<Request, Response> next = queued.pollFirst();
-        return (next != null ? next : fallback).apply(request);
+        return (Objects.requireNonNullElse(next, fallback)).apply(request);
     }
 
     /** Answers the next call(s) in order, before the default responder. */

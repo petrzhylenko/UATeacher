@@ -27,6 +27,11 @@ public class ParentServiceImpl implements ParentService {
         Parent p = parents.findByIdAndHouseholdId(ctx.actor().uuid(), ctx.householdId())
                 .orElseThrow(() -> notFound("Parent"));
         return new MeResponse(
-                p.getId(), p.getDisplayName(), ROLES, p.getHouseholdId(), p.getHousehold().getTimezone(), false);
+                p.getId(),
+                p.getDisplayName(),
+                ROLES,
+                p.getHouseholdId(),
+                p.getHousehold().getTimezone(),
+                false);
     }
 }

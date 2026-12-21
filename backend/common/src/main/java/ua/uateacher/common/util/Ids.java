@@ -4,17 +4,17 @@ import java.security.SecureRandom;
 import java.time.Clock;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicLong;
+import lombok.experimental.UtilityClass;
 
 /**
  * UUIDv7 generator (RFC 9562, X1). IDs from one generator are strictly increasing: within the same
  * millisecond the 12-bit counter (rand_a) is incremented, and the timestamp is bumped when it overflows.
  */
-public final class Ids {
+@UtilityClass
+public class Ids {
     private static final SecureRandom RANDOM = new SecureRandom();
     private static final AtomicLong LAST = new AtomicLong(); // (millis << 12) | counter
     private static volatile Clock clock = Clock.systemUTC();
-
-    private Ids() {}
 
     public static UUID next() {
         long now = clock.millis();

@@ -1,6 +1,7 @@
 package ua.uateacher.service.mapper;
 
 import java.util.List;
+import java.util.Objects;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
 import ua.uateacher.common.domain.StringList;
@@ -40,6 +41,6 @@ public interface DocumentMapper {
     List<ProposalResponse> proposals(List<Proposal> p);
 
     default List<String> issues(StringList issues) {
-        return issues == null ? List.of() : issues.values();
+        return Objects.isNull(issues) ? List.of() : issues.values();
     }
 }

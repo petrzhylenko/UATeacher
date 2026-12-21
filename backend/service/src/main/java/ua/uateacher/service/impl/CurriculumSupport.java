@@ -39,8 +39,7 @@ class CurriculumSupport {
     private final CurriculumValidator validator;
 
     OwnedVersion loadVersion(UUID versionId) {
-        CurriculumVersion v =
-                versions.findById(versionId).orElseThrow(() -> notFound("CurriculumVersion"));
+        CurriculumVersion v = versions.findById(versionId).orElseThrow(() -> notFound("CurriculumVersion"));
         return curricula
                 .findVisible(v.getCurriculumId(), RequestContext.householdId())
                 .map(c -> new OwnedVersion(v, c))
@@ -54,9 +53,8 @@ class CurriculumSupport {
     }
 
     CurriculumSubject requireDraftSubject(UUID curriculumSubjectId) {
-        CurriculumSubject cs = curriculumSubjects
-                .findById(curriculumSubjectId)
-                .orElseThrow(() -> notFound("CurriculumSubject"));
+        CurriculumSubject cs =
+                curriculumSubjects.findById(curriculumSubjectId).orElseThrow(() -> notFound("CurriculumSubject"));
         requireDraft(cs.getCurriculumVersionId());
         return cs;
     }
@@ -78,8 +76,9 @@ class CurriculumSupport {
     }
 
     UUID insertNode(UUID curriculumSubjectId, UUID parentId, NodeType type, String title, Integer sourcePage) {
-        String parentPath =
-                Objects.isNull(parentId) ? "" : nodes.findById(parentId).orElseThrow().getPath() + ".";
+        String parentPath = Objects.isNull(parentId)
+                ? ""
+                : nodes.findById(parentId).orElseThrow().getPath() + ".";
         int ordinal = nodes.nextOrdinal(curriculumSubjectId, parentId);
         return nodes.insert(CurriculumNode.builder()
                         .id(Ids.next())

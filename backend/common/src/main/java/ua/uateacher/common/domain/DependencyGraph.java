@@ -6,10 +6,11 @@ import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import lombok.experimental.UtilityClass;
 
 /** C4: the prerequisite graph is a DAG. Pure function over an adjacency map (dependent → prerequisites). */
-public final class DependencyGraph {
-    private DependencyGraph() {}
+@UtilityClass
+public class DependencyGraph {
 
     /** True if adding "dependent requires prerequisite" closes a cycle. */
     public static boolean createsCycle(Map<UUID, Set<UUID>> prerequisitesOf, UUID dependent, UUID prerequisite) {

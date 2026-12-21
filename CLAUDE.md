@@ -1,0 +1,46 @@
+# UATeacher — notes for Claude Code
+
+AI tutor for Ukrainian school curricula: parent console (web) + Java backend; a Rust desktop agent comes later.
+Architecture documents are in `docs/architecture/` (start with `00a-decisions-log.md`); change them only as
+proposals or decisions-log entries.
+
+## Commands
+
+```bash
+./check            # the quality gate: backend gradle check (incl. Testcontainers ITs), contracts, web
+./check --fast     # without the integration tests
+cd backend && ./gradlew spotlessApply     # format (palantir) before committing
+cd backend && ./gradlew :app:test -PrealDocs --tests '*RealDocumentsParsingTest'   # parent's real PDFs, local only
+```
+
+Local stack: `deploy/dev/README.md` (stores in Docker, `:app:bootRun --args='--spring.profiles.active=dev'`, `web: npm run dev`).
+
+## Backend layout (D-91…D-97)
+
+Multi-module Gradle, package by layer; base package `ua.uateacher.<module>` (`app` is `ua.uateacher`):
+
+| Module | Holds |
+|---|---|
+| `common` | enums, value objects, DTO records, `ErrorCode`/`ExceptionUtils`, `RequestContext` (ScopedValue), utils |
+| `persistence` | `jpa.entity`, `jpa.repository`, `jpa.converter` (Postgres, Flyway migrations per schema); `mongo.document`, `mongo.repository` |
+| `integration` | LLM providers (`ClaudeProvider`, `FakeLlmProvider`), PDF parsing, S3 |
+| `messaging` | RabbitMQ topology, outbox, producer classes |
+| `service` | interfaces in `service`, `XxxServiceImpl` in `service.impl`, validators in `service.validation`, MapStruct mappers |
+| `api` | thin REST controllers, `@RabbitListener` classes, MCP tools, filters, problem handler |
+| `app` | Spring Boot main, configuration, integration tests |
+
+Rules (also enforced by `ArchitectureTest`):
+- Controllers delegate to service interfaces; no logic, no repositories.
+- JPA: writable FK id column + read-only `@ManyToOne(fetch = LAZY) @JoinColumn(insertable = false, updatable = false)`; JPQL first, native SQL only for Postgres features.
+- Validation in validator classes; failures through `ExceptionUtils.throwIf/throwException(ErrorCode, ...)`.
+- `@Slf4j` everywhere: INFO state changes, DEBUG details, WARN/ERROR with the exception. Never log personal data or secrets.
+- `Objects.isNull/nonNull/requireNonNullElse`, `StringUtils.hasText`; Lombok `@UtilityClass` for helper classes.
+
+## Hard constraints
+
+- The repository is public: never commit student data, textbook PDFs, page images, model outputs or secrets.
+  Real PDFs live in `backend/app/src/test/resources/docs` (git-ignored); dev secrets in `deploy/dev/.env` (git-ignored).
+- Nothing personal reaches an LLM prompt; the student's name never goes to the model.
+- Tests use the fake LLM provider; never call a real model from tests.
+- UI strings are Ukrainian via i18n keys; problem details are English without personal data.
+- Commit messages: `[UATCHR-NNNN] summary`.

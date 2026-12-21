@@ -47,10 +47,9 @@ public class DocumentValidator {
             throwIfInvalid(Objects.isNull(subjectId), "subjectCode", "REQUIRED");
             throwIfInvalid(Objects.isNull(u.gradeFrom()), "gradeFrom", "REQUIRED");
         }
-        Integer gradeTo = Objects.requireNonNullElse(u.gradeTo(), u.gradeFrom());
+        Integer gradeTo = Objects.nonNull(u.gradeTo()) ? u.gradeTo() : u.gradeFrom();
         throwIfInvalid(Objects.nonNull(u.gradeFrom()) && !isGrade(u.gradeFrom()), "gradeFrom", "RANGE");
-        throwIfInvalid(
-                Objects.nonNull(gradeTo) && (!isGrade(gradeTo) || gradeTo < u.gradeFrom()), "gradeTo", "RANGE");
+        throwIfInvalid(Objects.nonNull(gradeTo) && (!isGrade(gradeTo) || gradeTo < u.gradeFrom()), "gradeTo", "RANGE");
         validateFile(u.bytes());
         return ValidUpload.builder()
                 .type(type)

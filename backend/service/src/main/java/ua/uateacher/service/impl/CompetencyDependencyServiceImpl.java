@@ -53,9 +53,8 @@ public class CompetencyDependencyServiceImpl implements CompetencyDependencyServ
     @Override
     @Transactional
     public void delete(UUID dependencyId) {
-        CompetencyDependency d = dependencies
-                .findById(dependencyId)
-                .orElseThrow(() -> notFound("CompetencyDependency"));
+        CompetencyDependency d =
+                dependencies.findById(dependencyId).orElseThrow(() -> notFound("CompetencyDependency"));
         support.visibleCompetency(d.getCompetencyId());
         dependencies.delete(d);
         log.info("Dependency {} deleted", dependencyId);

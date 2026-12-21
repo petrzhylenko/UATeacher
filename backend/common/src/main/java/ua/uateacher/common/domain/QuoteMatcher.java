@@ -1,21 +1,22 @@
 package ua.uateacher.common.domain;
 
 import java.text.Normalizer;
+import java.util.Objects;
 import java.util.regex.Pattern;
+import lombok.experimental.UtilityClass;
 
 /**
  * Verbatim-quote check for extracted items (SP-EXTRACT finding: models quote well, PDFs lay text out badly).
  * Both sides are normalized the same way — Unicode NFC, apostrophe and dash variants, quotes, soft hyphens,
  * words hyphenated across lines, and whitespace — before a substring test.
  */
-public final class QuoteMatcher {
+@UtilityClass
+public class QuoteMatcher {
     private static final Pattern HYPHEN_BREAK = Pattern.compile("(\\p{L})[-\u00AD]\\s*\\n\\s*(\\p{L})");
     private static final Pattern SPACES = Pattern.compile("\\s+");
 
-    private QuoteMatcher() {}
-
     public static String normalize(String s) {
-        if (s == null) return "";
+        if (Objects.isNull(s)) return "";
         String t = Normalizer.normalize(s, Normalizer.Form.NFC);
         t = HYPHEN_BREAK.matcher(t).replaceAll("$1$2");
         t = t.replace('\u00AD', ' ')

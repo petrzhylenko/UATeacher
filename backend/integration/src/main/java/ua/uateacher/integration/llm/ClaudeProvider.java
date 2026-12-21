@@ -23,8 +23,8 @@ import java.util.Base64;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.stream.Collectors;
-import ua.uateacher.integration.llm.ContentPart;
 import ua.uateacher.integration.config.properties.AiProperties;
 
 /**
@@ -49,12 +49,12 @@ public class ClaudeProvider implements LlmProvider {
     }
 
     private AnthropicClient client() {
-        if (client == null) {
+        if (Objects.isNull(client)) {
             synchronized (this) {
-                if (client == null) {
+                if (Objects.isNull(client)) {
                     client = AnthropicOkHttpClient.builder()
                             .fromEnv()
-                            .timeout(config.timeout() == null ? Duration.ofMinutes(10) : config.timeout())
+                            .timeout(Objects.requireNonNullElse(config.timeout(), Duration.ofMinutes(10)))
                             .build();
                 }
             }
@@ -69,7 +69,7 @@ public class ClaudeProvider implements LlmProvider {
                 .text(r.system())
                 .cacheControl(cache)
                 .build());
-        if (r.featureContext() != null && !r.featureContext().isBlank()) {
+        if (Objects.nonNull(r.featureContext()) && !r.featureContext().isBlank()) {
             system.add(BetaTextBlockParam.builder()
                     .text(r.featureContext())
                     .cacheControl(cache)
@@ -91,7 +91,7 @@ public class ClaudeProvider implements LlmProvider {
             }
         }
         BetaOutputConfig.Builder output = BetaOutputConfig.builder().effort(BetaOutputConfig.Effort.of(r.effort()));
-        if (r.outputSchemaJson() != null) {
+        if (Objects.nonNull(r.outputSchemaJson())) {
             output.format(BetaJsonOutputFormat.builder()
                     .schema(schema(r.outputSchemaJson()))
                     .build());

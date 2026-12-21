@@ -11,7 +11,15 @@ spring:
     hikari:
       maximum-pool-size: 10
   flyway:
-    enabled: false            # per-module runs in ModuleMigrations (E1)
+    enabled: false            # per-schema runs in SchemaMigrationConfig (E1)
+  jpa:
+    open-in-view: false       # services own their transactions; no lazy loading in controllers
+    hibernate:
+      ddl-auto: none          # the schema belongs to Flyway
+    properties:
+      hibernate:
+        jdbc:
+          time_zone: UTC
   mongodb:
     uri: mongodb://${UAT_MONGO_USER:uateacher}:${UAT_MONGO_PASSWORD}@${UAT_MONGO_HOST:127.0.0.1}:${UAT_MONGO_PORT:27017}/uateacher?authSource=admin
   data:
@@ -46,6 +54,20 @@ spring:
     multipart:
       max-file-size: 200MB
       max-request-size: 210MB
+  ai:
+    mcp:
+      server:
+        name: uateacher-parent-console
+        version: 0.1.0
+        protocol: STREAMABLE
+        instructions: Read-only tools over the UATeacher parent console (documents, proposals, curricula, lessons).
+        streamable-http:
+          mcp-endpoint: /api/parent/mcp   # behind the parent authentication filter
+        capabilities:
+          tool: true
+          resource: false
+          prompt: false
+          completion: false
   jackson:
     default-property-inclusion: non_null   # omitted = not set (ARCH-06 §3.4)
 
@@ -94,5 +116,6 @@ logging:
   level:
     root: INFO
     ua.uateacher: INFO
+    org.apache.pdfbox.pdmodel.font: ERROR   # font-substitution notices while rendering pages
   pattern:
     correlation: "[%X{correlationId:-}] "

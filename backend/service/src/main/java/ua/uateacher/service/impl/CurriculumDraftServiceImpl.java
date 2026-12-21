@@ -1,6 +1,7 @@
 package ua.uateacher.service.impl;
 
 import java.util.List;
+import java.util.Objects;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -95,7 +96,7 @@ public class CurriculumDraftServiceImpl implements CurriculumDraftService {
 
     /** Finds or creates the nodes of the path; returns the deepest one. */
     private UUID ensurePath(UUID curriculumSubjectId, List<String> nodePath, int sourcePage) {
-        List<String> path = nodePath == null || nodePath.isEmpty() ? List.of(NO_SECTION) : nodePath;
+        List<String> path = Objects.isNull(nodePath) || nodePath.isEmpty() ? List.of(NO_SECTION) : nodePath;
         UUID parent = null;
         for (int depth = 0; depth < path.size(); depth++) {
             String title = path.get(depth).strip();
@@ -106,7 +107,8 @@ public class CurriculumDraftServiceImpl implements CurriculumDraftService {
                     .map(CurriculumNode::getId)
                     .orElseGet(() -> support.insertNode(curriculumSubjectId, p, type, title, sourcePage));
         }
-        if (parent == null) parent = support.insertNode(curriculumSubjectId, null, NodeType.TOPIC, NO_SECTION, sourcePage);
+        if (Objects.isNull(parent))
+            parent = support.insertNode(curriculumSubjectId, null, NodeType.TOPIC, NO_SECTION, sourcePage);
         return parent;
     }
 }

@@ -6,11 +6,11 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
-import ua.uateacher.common.exception.ErrorCode;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 import tools.jackson.databind.JsonNode;
@@ -19,6 +19,7 @@ import ua.uateacher.common.domain.MaterialKind;
 import ua.uateacher.common.domain.MaterialSlicer;
 import ua.uateacher.common.domain.MaterialStatus;
 import ua.uateacher.common.domain.Pages;
+import ua.uateacher.common.exception.ErrorCode;
 import ua.uateacher.common.util.Ids;
 import ua.uateacher.persistence.jpa.entity.Competency;
 import ua.uateacher.persistence.jpa.entity.LearningMaterial;
@@ -59,8 +60,8 @@ class TextbookProposalApplier extends AbstractProposalApplier {
 
     @Override
     public ApplyResult apply(DocumentVersionView v, List<Proposal> accepted) {
-        Pages pages = new Pages(parsed.load(v.householdId(), v.id())
-                .orElseThrow(() -> exception(ErrorCode.NOT_PARSED, v.id())));
+        Pages pages = new Pages(
+                parsed.load(v.householdId(), v.id()).orElseThrow(() -> exception(ErrorCode.NOT_PARSED, v.id())));
         Map<UUID, Competency> linkable = linkableCompetencies(accepted);
         int ordinal = materials.nextLessonOrdinal(v.id());
         int created = 0;
@@ -76,12 +77,13 @@ class TextbookProposalApplier extends AbstractProposalApplier {
         JsonNode pl = p.effectivePayload();
         int first = pl.path("firstPage").asInt(p.getSourcePage());
         int last = Math.max(first, pl.path("lastPage").asInt(first));
-        Integer grade = pl.path("grade").isInt() ? Integer.valueOf(pl.path("grade").asInt()) : v.singleGrade();
+        Integer grade =
+                pl.path("grade").isInt() ? Integer.valueOf(pl.path("grade").asInt()) : v.singleGrade();
         Pages.Range range = pages.range(first, last);
         Set<Competency> links = new HashSet<>();
         pl.path("competencyIds").forEach(c -> {
             Competency competency = linkable.get(UUID.fromString(c.asString()));
-            if (competency != null) links.add(competency);
+            if (Objects.nonNull(competency)) links.add(competency);
         });
         LearningMaterial lesson = materials.insert(material(v, p, grade)
                 .kind(MaterialKind.LESSON)
@@ -151,7 +153,7 @@ class TextbookProposalApplier extends AbstractProposalApplier {
 
     static String materialTitle(String kind, String label, String summary) {
         String base = switch (kind) {
-            case "EXERCISE" -> label == null ? "Вправа" : "Вправа " + label;
+            case "EXERCISE" -> Objects.isNull(label) ? "Вправа" : "Вправа " + label;
             case "READING_TEXT" -> "Текст для читання";
             default -> "Правило";
         };
@@ -161,6 +163,6 @@ class TextbookProposalApplier extends AbstractProposalApplier {
     }
 
     private static String blankToNull(String s) {
-        return s == null || s.isBlank() ? null : s.strip();
+        return Objects.isNull(s) || s.isBlank() ? null : s.strip();
     }
 }

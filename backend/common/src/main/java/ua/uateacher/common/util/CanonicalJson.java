@@ -1,17 +1,17 @@
 package ua.uateacher.common.util;
 
+import lombok.experimental.UtilityClass;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.SerializationFeature;
 import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.node.ObjectNode;
 
 /** Deterministic JSON text (sorted keys) for hashing. */
-public final class CanonicalJson {
+@UtilityClass
+public class CanonicalJson {
     private static final JsonMapper MAPPER = JsonMapper.builder()
             .enable(SerializationFeature.ORDER_MAP_ENTRIES_BY_KEYS)
             .build();
-
-    private CanonicalJson() {}
 
     public static String of(Object value) {
         JsonNode node = MAPPER.valueToTree(value);

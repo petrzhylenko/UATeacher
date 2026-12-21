@@ -7,13 +7,13 @@ import java.time.Clock;
 import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
-import ua.uateacher.common.exception.ErrorCode;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import ua.uateacher.common.domain.DeadLetterStatus;
 import ua.uateacher.common.dto.DeadLetterResponse;
+import ua.uateacher.common.exception.ErrorCode;
 import ua.uateacher.common.util.Ids;
 import ua.uateacher.messaging.producer.DeadLetterProducer;
 import ua.uateacher.persistence.jpa.entity.DeadLetter;
@@ -38,7 +38,7 @@ public class DeadLetterServiceImpl implements DeadLetterService {
         DeadLetter d = deadLetters.insert(DeadLetter.builder()
                 .id(Ids.next())
                 .messageId(m.messageId())
-                .type(m.type() == null ? m.routingKey() : m.type())
+                .type(Objects.nonNull(m.type()) ? m.type() : m.routingKey())
                 .exchange(m.exchange())
                 .routingKey(m.routingKey())
                 .queue(m.queue())

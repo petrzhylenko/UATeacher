@@ -1,5 +1,6 @@
 package ua.uateacher.service.config.properties;
 
+import java.util.Objects;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
 /** {@code uat.content}: parsing and extraction limits. */
@@ -13,30 +14,30 @@ public record ContentProperties(
         Integer minTextCharsPerPage,
         Integer workers) {
     public int maxPagesOr() {
-        return maxPages == null ? 400 : maxPages;
+        return Objects.requireNonNullElse(maxPages, 400);
     }
 
     public int dpi() {
-        return renderDpi == null ? 150 : renderDpi;
+        return Objects.requireNonNullElse(renderDpi, 150);
     }
 
     public int programChunk() {
-        return programPagesPerCall == null ? 3 : programPagesPerCall;
+        return Objects.requireNonNullElse(programPagesPerCall, 3);
     }
 
     public int textbookChunk() {
-        return textbookPagesPerCall == null ? 4 : textbookPagesPerCall;
+        return Objects.requireNonNullElse(textbookPagesPerCall, 4);
     }
 
     public boolean vision() {
-        return visionFallback == null || visionFallback;
+        return Objects.isNull(visionFallback) || visionFallback;
     }
 
     public int minChars() {
-        return minTextCharsPerPage == null ? 80 : minTextCharsPerPage;
+        return Objects.requireNonNullElse(minTextCharsPerPage, 80);
     }
 
     public int workerCount() {
-        return workers == null ? 2 : workers;
+        return Objects.requireNonNullElse(workers, 2);
     }
 }

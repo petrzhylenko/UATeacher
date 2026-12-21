@@ -2,6 +2,7 @@ package ua.uateacher.service.impl;
 
 import java.time.Clock;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
@@ -38,7 +39,9 @@ public class ParsedDocumentServiceImpl implements ParsedDocumentService {
                                 p.page(),
                                 p.text(),
                                 p.source().name(),
-                                p.imageMediaId() == null ? null : p.imageMediaId().toString()))
+                                Objects.isNull(p.imageMediaId())
+                                        ? null
+                                        : p.imageMediaId().toString()))
                         .toList()));
         log.info(
                 "Parsed pages of version {} stored as {} ({} pages, {} older result(s) replaced)",
@@ -57,7 +60,7 @@ public class ParsedDocumentServiceImpl implements ParsedDocumentService {
                                 p.page(),
                                 p.text(),
                                 PageSource.valueOf(p.source()),
-                                p.imageMediaId() == null ? null : UUID.fromString(p.imageMediaId())))
+                                Objects.isNull(p.imageMediaId()) ? null : UUID.fromString(p.imageMediaId())))
                         .toList());
     }
 

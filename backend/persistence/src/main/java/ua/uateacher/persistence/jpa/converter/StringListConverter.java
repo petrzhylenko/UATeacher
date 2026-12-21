@@ -3,6 +3,7 @@ package ua.uateacher.persistence.jpa.converter;
 import jakarta.persistence.AttributeConverter;
 import jakarta.persistence.Converter;
 import java.util.List;
+import java.util.Objects;
 import tools.jackson.databind.json.JsonMapper;
 import ua.uateacher.common.domain.StringList;
 
@@ -13,11 +14,13 @@ public class StringListConverter implements AttributeConverter<StringList, Strin
 
     @Override
     public String convertToDatabaseColumn(StringList value) {
-        return JSON.writeValueAsString(value == null ? List.of() : value.values());
+        return JSON.writeValueAsString(Objects.isNull(value) ? List.of() : value.values());
     }
 
     @Override
     public StringList convertToEntityAttribute(String column) {
-        return column == null ? StringList.of(List.of()) : new StringList(List.of(JSON.readValue(column, String[].class)));
+        return Objects.isNull(column)
+                ? StringList.of(List.of())
+                : new StringList(List.of(JSON.readValue(column, String[].class)));
     }
 }

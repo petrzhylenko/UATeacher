@@ -6,6 +6,7 @@ import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Objects;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.stereotype.Component;
 import tools.jackson.databind.JsonNode;
@@ -59,7 +60,7 @@ public class PromptRegistry {
 
     public Prompt get(String name, String version) {
         Prompt p = prompts.get(name + "/" + version);
-        if (p == null) throw new IllegalArgumentException("Unknown prompt " + name + "/" + version);
+        if (Objects.isNull(p)) throw new IllegalArgumentException("Unknown prompt " + name + "/" + version);
         return p;
     }
 

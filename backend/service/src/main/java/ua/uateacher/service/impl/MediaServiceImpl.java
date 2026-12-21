@@ -8,6 +8,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
@@ -106,7 +107,14 @@ public class MediaServiceImpl implements MediaService {
                 .deleteAfter(deleteAfter)
                 .createdByActor(actor)
                 .build());
-        log.debug("Stored media {} {} ({} bytes, {}) at {}/{}", asset.getId(), kind, bytes.length, retention, bucket, objectKey);
+        log.debug(
+                "Stored media {} {} ({} bytes, {}) at {}/{}",
+                asset.getId(),
+                kind,
+                bytes.length,
+                retention,
+                bucket,
+                objectKey);
         return asset;
     }
 
@@ -117,7 +125,7 @@ public class MediaServiceImpl implements MediaService {
 
     @Override
     public InputStream open(MediaAsset asset) {
-        if (asset.getDeletedAt() != null)
+        if (Objects.nonNull(asset.getDeletedAt()))
             throw new IllegalStateException("Media asset " + asset.getId() + " was purged");
         return s3.getObject(r -> r.bucket(asset.getBucket()).key(asset.getObjectKey()));
     }
@@ -143,7 +151,11 @@ public class MediaServiceImpl implements MediaService {
             audit.record(
                     a.getHouseholdId(),
                     Actor.system("media-purge"),
-                    AuditEntry.of("MEDIA_PURGED", "MediaAsset", a.getId(), Map.of("kind", a.getKind().name())),
+                    AuditEntry.of(
+                            "MEDIA_PURGED",
+                            "MediaAsset",
+                            a.getId(),
+                            Map.of("kind", a.getKind().name())),
                     null);
         }
         if (!expired.isEmpty()) log.info("Purged {} expired media objects", expired.size());

@@ -2,6 +2,7 @@ package ua.uateacher.persistence.jpa.converter;
 
 import jakarta.persistence.AttributeConverter;
 import jakarta.persistence.Converter;
+import java.util.Objects;
 import tools.jackson.databind.json.JsonMapper;
 import ua.uateacher.common.domain.Actor;
 import ua.uateacher.common.util.CanonicalJson;
@@ -13,11 +14,11 @@ public class ActorConverter implements AttributeConverter<Actor, String> {
 
     @Override
     public String convertToDatabaseColumn(Actor value) {
-        return value == null ? null : CanonicalJson.of(value);
+        return Objects.isNull(value) ? null : CanonicalJson.of(value);
     }
 
     @Override
     public Actor convertToEntityAttribute(String column) {
-        return column == null ? null : JSON.readValue(column, Actor.class);
+        return Objects.isNull(column) ? null : JSON.readValue(column, Actor.class);
     }
 }
