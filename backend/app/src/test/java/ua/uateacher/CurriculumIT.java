@@ -102,7 +102,7 @@ class CurriculumIT {
                         .uri("/api/parent/curriculum-versions/{id}/activate", v1)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"version\":" + version.path("version").asInt() + "}"))
-                .hasStatusOk();
+                .hasStatus(HttpStatus.NO_CONTENT);
         // ACTIVE is immutable
         assertThat(mvc.patch()
                         .uri("/api/parent/competencies/{id}", a)
@@ -129,7 +129,7 @@ class CurriculumIT {
                                 + get("/api/parent/curriculum-versions/" + v2)
                                         .path("version")
                                         .asInt() + "}"))
-                .hasStatusOk();
+                .hasStatus(HttpStatus.NO_CONTENT);
         assertThat(get("/api/parent/curriculum-versions/" + v1).path("status").asString())
                 .isEqualTo("RETIRED");
         assertThat(jdbc.sql("SELECT status FROM curriculum.competency WHERE id = :id")
@@ -139,6 +139,138 @@ class CurriculumIT {
                 .isEqualTo("RETIRED");
         JsonNode list = get("/api/parent/curricula");
         assertThat(list.toString()).contains("Програма " + u);
+    }
+
+    @Test
+    void newEditionCopiesAnActiveVersionAndEditsStayInTheCopy() throws Exception {
+        String u = UUID.randomUUID().toString().substring(0, 6);
+        String curriculum = post("/api/parent/curricula", Map.of("name", "Копія " + u, "kind", "MODEL_PROGRAM"));
+        String v1 = post("/api/parent/curricula/" + curriculum + "/versions", Map.of("editionLabel", "2025"));
+        String cs = post(
+                "/api/parent/curriculum-versions/" + v1 + "/subjects",
+                Map.of("subjectCode", "MATH", "gradeFrom", 3, "gradeTo", 4));
+        String section = post(
+                "/api/parent/curriculum-versions/" + v1 + "/nodes",
+                Map.of("curriculumSubjectId", cs, "nodeType", "SECTION", "title", "Числа"));
+        String topic = post(
+                "/api/parent/curriculum-versions/" + v1 + "/nodes",
+                Map.of("curriculumSubjectId", cs, "parentId", section, "nodeType", "TOPIC", "title", "Додавання"));
+        String doc = seedDocumentVersion(u);
+        String a = competency(topic, "4 МАТ 1", doc);
+        String b = competency(topic, "4 МАТ 2", doc);
+        post("/api/parent/competencies/" + b + "/dependencies", Map.of("prerequisiteId", a, "strength", "REQUIRED"));
+        activate(v1);
+        assertThat(get("/api/parent/curriculum-versions/" + v1).path("editable").asBoolean())
+                .isFalse();
+
+        String v2 = post(
+                "/api/parent/curricula/" + curriculum + "/versions",
+                Map.of("editionLabel", "2026", "copyFromVersionId", v1));
+        JsonNode copy = get("/api/parent/curriculum-versions/" + v2);
+        assertThat(copy.path("status").asString()).isEqualTo("DRAFT");
+        assertThat(copy.path("editable").asBoolean()).isTrue();
+        JsonNode copiedSection = copy.at("/subjects/0/nodes/0");
+        assertThat(copy.at("/subjects/0/gradeFrom").asInt()).isEqualTo(3);
+        assertThat(copiedSection.path("title").asString()).isEqualTo("Числа");
+        assertThat(copiedSection.path("id").asString()).isNotEqualTo(section);
+        JsonNode copiedTopic = copiedSection.at("/children/0");
+        assertThat(copiedTopic.path("competencies").size()).isEqualTo(2);
+        assertThat(copy.path("dependencies").size()).isEqualTo(1);
+        String copiedA = copiedTopic.at("/competencies/0/id").asString();
+        assertThat(copiedA).isNotEqualTo(a);
+        assertThat(jdbc.sql("SELECT count(DISTINCT lineage_key) FROM curriculum.competency WHERE id IN (:a, :c)")
+                        .param("a", UUID.fromString(a))
+                        .param("c", UUID.fromString(copiedA))
+                        .query(Integer.class)
+                        .single())
+                .as("the copy keeps the lineage")
+                .isEqualTo(1);
+
+        assertThat(mvc.patch()
+                        .uri("/api/parent/competencies/{id}", copiedA)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"statement\":\"уміє додавати\"}"))
+                .hasStatus(HttpStatus.NO_CONTENT);
+        assertThat(get("/api/parent/curriculum-versions/" + v1).toString()).doesNotContain("уміє додавати");
+        activate(v2);
+        assertThat(get("/api/parent/curriculum-versions/" + v1).path("status").asString())
+                .isEqualTo("RETIRED");
+
+        // a version of another curriculum cannot be the source
+        String other = post("/api/parent/curricula", Map.of("name", "Інша " + u, "kind", "MODEL_PROGRAM"));
+        assertThat(mvc.post()
+                        .uri("/api/parent/curricula/{id}/versions", other)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(JSON.writeValueAsString(Map.of("editionLabel", "x", "copyFromVersionId", v1))))
+                .hasStatus(HttpStatus.NOT_FOUND);
+    }
+
+    @Test
+    void nodesAreReorderedWithTheirSubtrees() throws Exception {
+        String u = UUID.randomUUID().toString().substring(0, 6);
+        String curriculum = post("/api/parent/curricula", Map.of("name", "Порядок " + u, "kind", "MODEL_PROGRAM"));
+        String v = post("/api/parent/curricula/" + curriculum + "/versions", Map.of("editionLabel", "1"));
+        String cs = post(
+                "/api/parent/curriculum-versions/" + v + "/subjects",
+                Map.of("subjectCode", "MATH", "gradeFrom", 2, "gradeTo", 2));
+        String a = node(v, cs, null, "SECTION", "А");
+        node(v, cs, a, "TOPIC", "А.1");
+        node(v, cs, a, "TOPIC", "А.2");
+        String b = node(v, cs, null, "SECTION", "Б");
+        node(v, cs, b, "TOPIC", "Б.1");
+
+        move(b, "UP");
+        JsonNode nodes = get("/api/parent/curriculum-versions/" + v).at("/subjects/0/nodes");
+        assertThat(nodes.at("/0/title").asString()).isEqualTo("Б");
+        assertThat(nodes.at("/0/children/0/title").asString()).isEqualTo("Б.1");
+        assertThat(nodes.at("/1/title").asString()).isEqualTo("А");
+        assertThat(nodes.at("/1/children/1/title").asString()).isEqualTo("А.2");
+        move(b, "UP"); // already first: no change
+        assertThat(get("/api/parent/curriculum-versions/" + v)
+                        .at("/subjects/0/nodes/0/title")
+                        .asString())
+                .isEqualTo("Б");
+        String a2 = nodes.at("/1/children/1/id").asString();
+        move(a2, "UP");
+        assertThat(get("/api/parent/curriculum-versions/" + v)
+                        .at("/subjects/0/nodes/1/children/0/title")
+                        .asString())
+                .isEqualTo("А.2");
+        // every path stays under its parent's path
+        assertThat(jdbc.sql("""
+                                SELECT count(*) FROM curriculum.curriculum_node c
+                                JOIN curriculum.curriculum_node p ON p.id = c.parent_id
+                                WHERE c.curriculum_subject_id = :cs AND c.path NOT LIKE p.path || '.%'""")
+                        .param("cs", UUID.fromString(cs))
+                        .query(Integer.class)
+                        .single())
+                .isZero();
+    }
+
+    private String node(String version, String cs, String parent, String type, String title) throws Exception {
+        Map<String, Object> body =
+                new java.util.HashMap<>(Map.of("curriculumSubjectId", cs, "nodeType", type, "title", title));
+        if (parent != null) body.put("parentId", parent);
+        return post("/api/parent/curriculum-versions/" + version + "/nodes", body);
+    }
+
+    private void move(String node, String direction) {
+        assertThat(mvc.post()
+                        .uri("/api/parent/curriculum-nodes/{id}/move", node)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"direction\":\"" + direction + "\"}"))
+                .hasStatus(HttpStatus.NO_CONTENT);
+    }
+
+    private void activate(String versionId) throws Exception {
+        int version = get("/api/parent/curriculum-versions/" + versionId)
+                .path("version")
+                .asInt();
+        assertThat(mvc.post()
+                        .uri("/api/parent/curriculum-versions/{id}/activate", versionId)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"version\":" + version + "}"))
+                .hasStatus(HttpStatus.NO_CONTENT);
     }
 
     private String competency(String node, String code, String doc) throws Exception {

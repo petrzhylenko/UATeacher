@@ -1,15 +1,8 @@
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useParams } from 'react-router';
-import { api, P } from '../api/client';
-import type {
-  Completed,
-  CompetencyPayload,
-  LessonPayload,
-  Proposal,
-  ProposalStatus,
-  VersionStatusView,
-} from '../api/types';
+import { call, client } from '../api/client';
+import type { Completed, CompetencyPayload, LessonPayload, ProposalStatus } from '../api/types';
 import { ErrorMessage } from '../components/ErrorMessage';
 import { PageViewer } from '../components/PageViewer';
 import { ProposalCard } from '../components/ProposalCard';
@@ -21,11 +14,16 @@ export function ReviewPage() {
   const { versionId = '' } = useParams();
   const { t } = useTranslation();
   const status = useLoad(
-    () => api.get<VersionStatusView>(`${P}/document-versions/${versionId}`),
+    () => call(client.GET('/document-versions/{id}', { params: { path: { id: versionId } } })),
     [versionId],
   );
   const proposals = useLoad(
-    () => api.get<Proposal[]>(`${P}/document-versions/${versionId}/proposals?size=500`),
+    () =>
+      call(
+        client.GET('/document-versions/{id}/proposals', {
+          params: { path: { id: versionId }, query: { size: 500 } },
+        }),
+      ),
     [versionId],
   );
   const [filter, setFilter] = useState<ProposalStatus | 'ALL'>('ALL');
@@ -91,8 +89,8 @@ export function ReviewPage() {
         {counts && (
           <p>
             {t('review.counts', {
-              pending: counts.PENDING,
-              approved: counts.APPROVED + counts.EDITED,
+              pending: counts.PENDING ?? 0,
+              approved: (counts.APPROVED ?? 0) + (counts.EDITED ?? 0),
               rejected: counts.REJECTED,
               applied: counts.APPLIED,
             })}
@@ -117,9 +115,11 @@ export function ReviewPage() {
               disabled={busy}
               onClick={() =>
                 run(async () => {
-                  const r = await api.post<{ approved: number }>(
-                    `${P}/document-versions/${versionId}/proposals/bulk-approve`,
-                    { minConfidence: BULK_THRESHOLD },
+                  const r = await call(
+                    client.POST('/document-versions/{id}/proposals/bulk-approve', {
+                      params: { path: { id: versionId } },
+                      body: { minConfidence: BULK_THRESHOLD },
+                    }),
                   );
                   setNotice(t('review.bulkApproved', { count: r.approved }));
                 })
@@ -132,7 +132,12 @@ export function ReviewPage() {
               onClick={() =>
                 run(async () =>
                   setCompleted(
-                    await api.post<Completed>(`${P}/document-versions/${versionId}/complete-review`, {}),
+                    await call(
+                      client.POST('/document-versions/{id}/complete-review', {
+                        params: { path: { id: versionId } },
+                        body: {},
+                      }),
+                    ),
                   ),
                 )
               }
@@ -145,9 +150,12 @@ export function ReviewPage() {
                 onClick={() =>
                   run(async () =>
                     setCompleted(
-                      await api.post<Completed>(`${P}/document-versions/${versionId}/complete-review`, {
-                        rejectRemaining: true,
-                      }),
+                      await call(
+                        client.POST('/document-versions/{id}/complete-review', {
+                          params: { path: { id: versionId } },
+                          body: { rejectRemaining: true },
+                        }),
+                      ),
                     ),
                   )
                 }
@@ -175,10 +183,35 @@ export function ReviewPage() {
               setSelected(p.id);
               setPage(p.sourcePage);
             }}
-            onApprove={() => run(() => api.post(`${P}/proposals/${p.id}/approve`, { version: p.version }))}
-            onReject={() => run(() => api.post(`${P}/proposals/${p.id}/reject`, { version: p.version }))}
+            onApprove={() =>
+              run(() =>
+                call(
+                  client.POST('/proposals/{id}/approve', {
+                    params: { path: { id: p.id } },
+                    body: { version: p.version },
+                  }),
+                ),
+              )
+            }
+            onReject={() =>
+              run(() =>
+                call(
+                  client.POST('/proposals/{id}/reject', {
+                    params: { path: { id: p.id } },
+                    body: { version: p.version },
+                  }),
+                ),
+              )
+            }
             onEdit={(payload: CompetencyPayload | LessonPayload) =>
-              run(() => api.post(`${P}/proposals/${p.id}/edit`, { version: p.version, payload }))
+              run(() =>
+                call(
+                  client.POST('/proposals/{id}/edit', {
+                    params: { path: { id: p.id } },
+                    body: { version: p.version, payload },
+                  }),
+                ),
+              )
             }
           />
         ))}

@@ -3,6 +3,8 @@ package ua.uateacher.service.impl;
 import static ua.uateacher.common.exception.ExceptionUtils.exception;
 import static ua.uateacher.common.exception.ExceptionUtils.notFound;
 
+import java.util.Comparator;
+import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
@@ -11,19 +13,20 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
-import ua.uateacher.common.domain.CurriculumKind;
 import ua.uateacher.common.domain.CurriculumVersionStatus;
 import ua.uateacher.common.domain.NodeType;
-import ua.uateacher.common.dto.AddCompetencyRequest;
-import ua.uateacher.common.dto.AddCurriculumNodeRequest;
-import ua.uateacher.common.dto.AddCurriculumSubjectRequest;
-import ua.uateacher.common.dto.CreateCurriculumRequest;
-import ua.uateacher.common.dto.CreateCurriculumVersionRequest;
-import ua.uateacher.common.dto.UpdateCompetencyRequest;
-import ua.uateacher.common.dto.UpdateCurriculumNodeRequest;
 import ua.uateacher.common.exception.ErrorCode;
 import ua.uateacher.common.security.RequestContext;
 import ua.uateacher.common.util.Ids;
+import ua.uateacher.contract.model.AddCompetencyRequest;
+import ua.uateacher.contract.model.AddCurriculumNodeRequest;
+import ua.uateacher.contract.model.AddCurriculumSubjectRequest;
+import ua.uateacher.contract.model.CreateCurriculumRequest;
+import ua.uateacher.contract.model.CreateCurriculumVersionRequest;
+import ua.uateacher.contract.model.MoveCurriculumNodeRequest;
+import ua.uateacher.contract.model.MoveDirection;
+import ua.uateacher.contract.model.UpdateCompetencyRequest;
+import ua.uateacher.contract.model.UpdateCurriculumNodeRequest;
 import ua.uateacher.persistence.jpa.entity.Competency;
 import ua.uateacher.persistence.jpa.entity.Curriculum;
 import ua.uateacher.persistence.jpa.entity.CurriculumNode;
@@ -36,10 +39,10 @@ import ua.uateacher.persistence.jpa.repository.CurriculumNodeRepository;
 import ua.uateacher.persistence.jpa.repository.CurriculumRepository;
 import ua.uateacher.persistence.jpa.repository.CurriculumSubjectRepository;
 import ua.uateacher.persistence.jpa.repository.CurriculumVersionRepository;
+import ua.uateacher.service.CurriculumCopyService;
 import ua.uateacher.service.CurriculumEditService;
 import ua.uateacher.service.SubjectService;
 import ua.uateacher.service.validation.CurriculumValidator;
-import ua.uateacher.service.validation.ValidationUtils;
 
 @Service
 @RequiredArgsConstructor
@@ -54,6 +57,7 @@ public class CurriculumEditServiceImpl implements CurriculumEditService {
     private final SubjectService subjects;
     private final CurriculumSupport support;
     private final CurriculumValidator validator;
+    private final CurriculumCopyService copies;
 
     @Override
     @Transactional
@@ -62,7 +66,7 @@ public class CurriculumEditServiceImpl implements CurriculumEditService {
                 .id(Ids.next())
                 .householdId(RequestContext.householdId())
                 .name(c.name())
-                .kind(ValidationUtils.parseEnum(CurriculumKind.class, c.kind(), "kind"))
+                .kind(c.kind())
                 .authors(c.authors())
                 .issuer(c.issuer())
                 .build());
@@ -73,19 +77,32 @@ public class CurriculumEditServiceImpl implements CurriculumEditService {
     @Override
     @Transactional
     public UUID createVersion(UUID curriculumId, CreateCurriculumVersionRequest c) {
-        curricula.findVisible(curriculumId, RequestContext.householdId()).orElseThrow(() -> notFound("Curriculum"));
+        Curriculum curriculum = curricula
+                .findVisible(curriculumId, RequestContext.householdId())
+                .orElseThrow(() -> notFound("Curriculum"));
+        validator.requireOwned(curriculum);
+        CurriculumVersion source = Objects.isNull(c.copyFromVersionId()) ? null : copySource(curriculumId, c);
+        CurriculumVersion v;
         try {
-            CurriculumVersion v = versions.saveAndFlush(CurriculumVersion.builder()
+            v = versions.saveAndFlush(CurriculumVersion.builder()
                     .id(Ids.next())
                     .curriculumId(curriculumId)
-                    .editionLabel(c.editionLabel())
+                    .editionLabel(c.editionLabel().strip())
                     .status(CurriculumVersionStatus.DRAFT)
                     .build());
-            log.info("Curriculum version {} ({}) created in {}", v.getId(), v.getEditionLabel(), curriculumId);
-            return v.getId();
         } catch (DataIntegrityViolationException e) {
             throw exception(ErrorCode.EDITION_EXISTS);
         }
+        log.info("Curriculum version {} ({}) created in {}", v.getId(), v.getEditionLabel(), curriculumId);
+        if (Objects.nonNull(source)) copies.copyContent(source.getId(), v.getId());
+        return v.getId();
+    }
+
+    /** The version to copy must belong to the same curriculum. */
+    private CurriculumVersion copySource(UUID curriculumId, CreateCurriculumVersionRequest c) {
+        return versions.findById(c.copyFromVersionId())
+                .filter(v -> v.getCurriculumId().equals(curriculumId))
+                .orElseThrow(() -> notFound("Curriculum version"));
     }
 
     @Override
@@ -113,7 +130,7 @@ public class CurriculumEditServiceImpl implements CurriculumEditService {
                 .findById(c.curriculumSubjectId())
                 .filter(s -> s.getCurriculumVersionId().equals(versionId))
                 .orElseThrow(() -> notFound("CurriculumSubject"));
-        NodeType type = ValidationUtils.parseEnum(NodeType.class, c.nodeType(), "nodeType");
+        NodeType type = c.nodeType();
         if (Objects.nonNull(c.parentId())) {
             CurriculumNode parent = nodes.findById(c.parentId())
                     .filter(n -> n.getCurriculumSubjectId().equals(cs.getId()))
@@ -133,9 +150,29 @@ public class CurriculumEditServiceImpl implements CurriculumEditService {
         CurriculumNode n = node(nodeId);
         support.requireDraftSubject(n.getCurriculumSubjectId());
         if (Objects.nonNull(c.title())) n.setTitle(c.title().strip());
-        if (Objects.nonNull(c.ordinal())) n.setOrdinal(c.ordinal());
         nodes.save(n);
+        if (Objects.nonNull(c.ordinal())) support.reposition(n, c.ordinal());
         log.info("Node {} updated", nodeId);
+    }
+
+    @Override
+    @Transactional
+    public void moveNode(UUID nodeId, MoveCurriculumNodeRequest c) {
+        CurriculumNode n = node(nodeId);
+        support.requireDraftSubject(n.getCurriculumSubjectId());
+        List<CurriculumNode> siblings = nodes.findByCurriculumSubjectIdOrderByPath(n.getCurriculumSubjectId()).stream()
+                .filter(x -> Objects.equals(x.getParentId(), n.getParentId()))
+                .sorted(Comparator.comparingInt(CurriculumNode::getOrdinal))
+                .toList();
+        int i = siblings.indexOf(n);
+        int j = c.direction() == MoveDirection.UP ? i - 1 : i + 1;
+        if (j < 0 || j >= siblings.size()) {
+            log.debug("Node {} is already at the {} edge", nodeId, c.direction());
+            return;
+        }
+        CurriculumNode other = siblings.get(j);
+        support.swap(n, other);
+        log.info("Node {} moved {} (swapped with {})", nodeId, c.direction(), other.getId());
     }
 
     @Override

@@ -12,16 +12,15 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import ua.uateacher.common.domain.DeadLetterStatus;
-import ua.uateacher.common.dto.DeadLetterResponse;
 import ua.uateacher.common.exception.ErrorCode;
 import ua.uateacher.common.util.Ids;
+import ua.uateacher.contract.model.DeadLetterResponse;
 import ua.uateacher.messaging.producer.DeadLetterProducer;
 import ua.uateacher.persistence.jpa.entity.DeadLetter;
 import ua.uateacher.persistence.jpa.repository.DeadLetterRepository;
 import ua.uateacher.service.DeadLetterService;
 import ua.uateacher.service.mapper.AdminMapper;
 import ua.uateacher.service.model.IncomingDeadLetter;
-import ua.uateacher.service.validation.ValidationUtils;
 
 @Service
 @RequiredArgsConstructor
@@ -58,10 +57,10 @@ public class DeadLetterServiceImpl implements DeadLetterService {
 
     @Override
     @Transactional(readOnly = true)
-    public List<DeadLetterResponse> list(String status) {
+    public List<DeadLetterResponse> list(DeadLetterStatus status) {
         var rows = Objects.isNull(status)
                 ? deadLetters.findTop200ByOrderByReceivedAtDesc()
-                : deadLetters.findTop200ByStatusOrderByReceivedAtDesc(parse(status));
+                : deadLetters.findTop200ByStatusOrderByReceivedAtDesc(status);
         return mapper.deadLetters(rows);
     }
 
@@ -91,9 +90,5 @@ public class DeadLetterServiceImpl implements DeadLetterService {
         DeadLetter d = deadLetters.findById(id).orElseThrow(() -> notFound("DeadLetter"));
         throwIf(d.getStatus() != DeadLetterStatus.NEW, ErrorCode.DEAD_LETTER_RESOLVED, id);
         return d;
-    }
-
-    private static DeadLetterStatus parse(String status) {
-        return ValidationUtils.parseEnum(DeadLetterStatus.class, status, "status");
     }
 }

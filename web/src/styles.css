@@ -220,3 +220,70 @@ mark {
   align-items: end;
   margin: 0.5rem 0;
 }
+
+/* curriculum editing */
+.edit-form {
+  display: grid;
+  gap: 0.5rem;
+  max-width: 48rem;
+  margin: 0.5rem 0;
+}
+.edit-form.inline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 0.5rem;
+  max-width: none;
+}
+.edit-form > button {
+  justify-self: start;
+}
+.row {
+  display: flex;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+button.small {
+  padding: 0.1rem 0.5rem;
+  font-size: 0.85em;
+}
+button.danger {
+  border-color: #b42318;
+  color: #b42318;
+}
+.actions {
+  display: inline-flex;
+  gap: 0.25rem;
+  margin-left: 0.5rem;
+  vertical-align: middle;
+}
+.confirm {
+  display: inline-flex;
+  gap: 0.25rem;
+  align-items: center;
+  font-size: 0.9em;
+}
+.competencies {
+  list-style: none;
+  padding-left: 1rem;
+}
+.competency {
+  margin: 0.35rem 0;
+}
+.requires {
+  margin: 0.2rem 0 0 1rem;
+  font-size: 0.9em;
+}
+.chip {
+  display: inline-flex;
+  gap: 0.25rem;
+  align-items: center;
+  border: 1px solid #ddd;
+  border-radius: 1rem;
+  padding: 0 0.5rem;
+  margin-right: 0.25rem;
+}
+.tree .toolbar {
+  align-items: flex-start;
+  margin: 0.25rem 0;
+}

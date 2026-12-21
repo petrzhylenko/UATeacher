@@ -1,8 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
-import { api, P } from '../api/client';
-import type { DocumentSummary, Subject } from '../api/types';
+import { call, client } from '../api/client';
 import { ErrorMessage } from '../components/ErrorMessage';
 import { useLoad } from '../components/useLoad';
 import { UploadForm } from './UploadForm';
@@ -11,8 +10,8 @@ const BUSY = new Set(['UPLOADED', 'PROCESSING']);
 
 export function DocumentsPage() {
   const { t } = useTranslation();
-  const docs = useLoad(() => api.get<DocumentSummary[]>(`${P}/documents`), []);
-  const subjects = useLoad(() => api.get<Subject[]>(`${P}/subjects`), []);
+  const docs = useLoad(() => call(client.GET('/documents')), []);
+  const subjects = useLoad(() => call(client.GET('/subjects')), []);
   const [actionError, setActionError] = useState<unknown>();
   const { reload } = docs;
   const processing = docs.data?.some((d) => BUSY.has(d.latestVersion.status)) ?? false;
@@ -69,9 +68,11 @@ export function DocumentsPage() {
                 {d.latestVersion.status === 'FAILED' && (
                   <button
                     onClick={() =>
-                      api
-                        .post(`${P}/document-versions/${d.latestVersion.id}/reprocess`)
-                        .then(reload, setActionError)
+                      call(
+                        client.POST('/document-versions/{id}/reprocess', {
+                          params: { path: { id: d.latestVersion.id } },
+                        }),
+                      ).then(reload, setActionError)
                     }
                   >
                     {t('documents.reprocess')}

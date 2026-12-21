@@ -31,3 +31,6 @@ web/coverage/
 .env.*
 !.env.example
 deploy/dev/.secrets/
+
+# Generated from contracts/openapi (API-first, D-99)
+web/src/api/schema.d.ts

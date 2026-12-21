@@ -12,9 +12,9 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import ua.uateacher.common.domain.DependencyOrigin;
-import ua.uateacher.common.dto.AddDependencyRequest;
 import ua.uateacher.common.security.RequestContext;
 import ua.uateacher.common.util.Ids;
+import ua.uateacher.contract.model.AddDependencyRequest;
 import ua.uateacher.persistence.jpa.entity.CompetencyDependency;
 import ua.uateacher.persistence.jpa.repository.CompetencyDependencyRepository;
 import ua.uateacher.service.CompetencyDependencyService;
@@ -42,7 +42,7 @@ public class CompetencyDependencyServiceImpl implements CompetencyDependencyServ
                 .id(Ids.next())
                 .competencyId(competencyId)
                 .prerequisiteId(c.prerequisiteId())
-                .strength(c.strength())
+                .strength(c.strength().name())
                 .origin(DependencyOrigin.PARENT_MANUAL)
                 .approvedByParentId(RequestContext.actor().uuid())
                 .build());

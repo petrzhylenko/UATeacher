@@ -2,60 +2,51 @@ package ua.uateacher.api.controller;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
-import java.time.Duration;
 import java.util.List;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
-import org.springframework.http.CacheControl;
-import org.springframework.http.HttpStatus;
-import org.springframework.http.MediaType;
-import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PathVariable;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestParam;
-import org.springframework.web.bind.annotation.ResponseStatus;
+import org.springframework.core.io.ByteArrayResource;
+import org.springframework.core.io.Resource;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
-import ua.uateacher.common.dto.DocumentDetailResponse;
-import ua.uateacher.common.dto.DocumentSummaryResponse;
-import ua.uateacher.common.dto.DocumentUploadRequest;
-import ua.uateacher.common.dto.PageInfoResponse;
-import ua.uateacher.common.dto.PageTextResponse;
-import ua.uateacher.common.dto.UploadedResponse;
-import ua.uateacher.common.dto.VersionStatusResponse;
+import ua.uateacher.common.domain.DocType;
+import ua.uateacher.contract.api.DocumentsApi;
+import ua.uateacher.contract.model.DocumentDetailResponse;
+import ua.uateacher.contract.model.DocumentSummaryResponse;
+import ua.uateacher.contract.model.PageInfoResponse;
+import ua.uateacher.contract.model.PageTextResponse;
+import ua.uateacher.contract.model.UploadedResponse;
+import ua.uateacher.contract.model.VersionStatusResponse;
 import ua.uateacher.service.DocumentPageService;
 import ua.uateacher.service.DocumentQueryService;
 import ua.uateacher.service.DocumentUploadService;
+import ua.uateacher.service.model.DocumentUploadRequest;
 
-/** Document registry, upload and page viewer (ARCH-06 §6.3, S-04.1, S-04.6). */
+/** Document registry, upload and page viewer (S-04.1, S-04.6); routes and statuses come from the contract. */
 @RestController
-@RequestMapping("/api/parent")
 @RequiredArgsConstructor
-public class DocumentController {
+public class DocumentController implements DocumentsApi {
     private final DocumentQueryService queries;
     private final DocumentUploadService uploads;
     private final DocumentPageService pages;
 
-    @GetMapping("/documents")
-    public List<DocumentSummaryResponse> documents() {
+    @Override
+    public List<DocumentSummaryResponse> listDocuments() {
         return queries.documents();
     }
 
-    @PostMapping(path = "/documents", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-    @ResponseStatus(HttpStatus.CREATED)
-    public UploadedResponse upload(
-            @RequestParam("file") MultipartFile file,
-            @RequestParam("docType") String docType,
-            @RequestParam("title") String title,
-            @RequestParam(required = false) String subjectCode,
-            @RequestParam(required = false) Integer gradeFrom,
-            @RequestParam(required = false) Integer gradeTo,
-            @RequestParam(required = false) String authors,
-            @RequestParam(required = false) String publisher,
-            @RequestParam(required = false) Integer publicationYear,
-            @RequestParam(required = false) String isbn) {
+    @Override
+    public UploadedResponse uploadDocument(
+            MultipartFile file,
+            DocType docType,
+            String title,
+            String subjectCode,
+            Integer gradeFrom,
+            Integer gradeTo,
+            String authors,
+            String publisher,
+            Integer publicationYear,
+            String isbn) {
         return uploads.upload(DocumentUploadRequest.builder()
                 .docType(docType)
                 .title(title)
@@ -71,52 +62,44 @@ public class DocumentController {
                 .build());
     }
 
-    @GetMapping("/documents/{id}")
-    public DocumentDetailResponse document(@PathVariable UUID id) {
+    @Override
+    public DocumentDetailResponse getDocument(UUID id) {
         return queries.document(id);
     }
 
-    @PostMapping(path = "/documents/{id}/versions", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-    @ResponseStatus(HttpStatus.CREATED)
-    public UploadedResponse newVersion(@PathVariable UUID id, @RequestParam("file") MultipartFile file) {
+    @Override
+    public UploadedResponse uploadDocumentVersion(UUID id, MultipartFile file) {
         return uploads.uploadNewVersion(id, bytes(file));
     }
 
-    @GetMapping("/document-versions/{id}")
-    public VersionStatusResponse version(@PathVariable UUID id) {
+    @Override
+    public VersionStatusResponse getVersionStatus(UUID id) {
         return queries.versionStatus(id);
     }
 
-    @PostMapping("/document-versions/{id}/reprocess")
-    @ResponseStatus(HttpStatus.ACCEPTED)
-    public void reprocess(@PathVariable UUID id) {
+    @Override
+    public void reprocessVersion(UUID id) {
         uploads.reprocess(id);
     }
 
-    @GetMapping("/document-versions/{id}/file")
-    public ResponseEntity<byte[]> file(@PathVariable UUID id) {
-        return ResponseEntity.ok()
-                .contentType(MediaType.APPLICATION_PDF)
-                .cacheControl(CacheControl.maxAge(Duration.ofHours(1)).cachePrivate())
-                .body(pages.file(id));
+    /** Cache headers: {@code WebConfig}. */
+    @Override
+    public Resource getVersionFile(UUID id) {
+        return new ByteArrayResource(pages.file(id));
     }
 
-    @GetMapping("/document-versions/{id}/pages")
-    public List<PageInfoResponse> pages(@PathVariable UUID id) {
+    @Override
+    public List<PageInfoResponse> listPages(UUID id) {
         return pages.pages(id);
     }
 
-    /** Page image (PNG; ARCH-06 §3.10 names WebP, see decisions log D-83). */
-    @GetMapping("/document-versions/{id}/pages/{n}")
-    public ResponseEntity<byte[]> pageImage(@PathVariable UUID id, @PathVariable int n) {
-        return ResponseEntity.ok()
-                .contentType(MediaType.IMAGE_PNG)
-                .cacheControl(CacheControl.maxAge(Duration.ofDays(1)).cachePrivate())
-                .body(pages.pageImage(id, n));
+    @Override
+    public Resource getPageImage(UUID id, Integer n) {
+        return new ByteArrayResource(pages.pageImage(id, n));
     }
 
-    @GetMapping("/document-versions/{id}/pages/{n}/text")
-    public PageTextResponse pageText(@PathVariable UUID id, @PathVariable int n) {
+    @Override
+    public PageTextResponse getPageText(UUID id, Integer n) {
         return pages.pageText(id, n);
     }
 

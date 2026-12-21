@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { api, P } from '../api/client';
+import { call, client, formData } from '../api/client';
 import type { DocType, Subject } from '../api/types';
 import { ErrorMessage } from '../components/ErrorMessage';
 
@@ -28,18 +28,23 @@ export function UploadForm({ subjects, onUploaded }: { subjects: Subject[]; onUp
       onSubmit={async (e) => {
         e.preventDefault();
         if (!file) return;
-        const form = new FormData();
-        form.append('file', file);
-        form.append('docType', docType);
-        form.append('title', title || file.name.replace(/\.pdf$/i, ''));
-        if (subjectCode) form.append('subjectCode', subjectCode);
-        if (gradeFrom) form.append('gradeFrom', gradeFrom);
-        if (gradeTo) form.append('gradeTo', gradeTo);
-        if (authors) form.append('authors', authors);
         setBusy(true);
         setError(undefined);
         try {
-          await api.post(`${P}/documents`, form);
+          await call(
+            client.POST('/documents', {
+              body: {
+                file,
+                docType,
+                title: title || file.name.replace(/\.pdf$/i, ''),
+                subjectCode: subjectCode || undefined,
+                gradeFrom: gradeFrom ? Number(gradeFrom) : undefined,
+                gradeTo: gradeTo ? Number(gradeTo) : undefined,
+                authors: authors || undefined,
+              },
+              bodySerializer: formData,
+            }),
+          );
           setDone(true);
           setOpen(false);
           onUploaded();

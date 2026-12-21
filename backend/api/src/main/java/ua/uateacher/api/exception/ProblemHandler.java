@@ -1,21 +1,28 @@
 package ua.uateacher.api.exception;
 
 import jakarta.servlet.http.HttpServletRequest;
+import jakarta.validation.ConstraintViolationException;
+import jakarta.validation.Path;
 import java.net.URI;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.context.MessageSourceResolvable;
 import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.validation.method.ParameterErrors;
+import org.springframework.validation.method.ParameterValidationResult;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.method.annotation.HandlerMethodValidationException;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.multipart.MaxUploadSizeExceededException;
 import org.springframework.web.multipart.support.MissingServletRequestPartException;
@@ -25,9 +32,8 @@ import ua.uateacher.common.security.RequestContext;
 
 /** RFC 9457 problem+json with a stable {@code code} (T-01.3.4, D-44). */
 @RestControllerAdvice
+@Slf4j
 public class ProblemHandler {
-    private static final Logger log = LoggerFactory.getLogger(ProblemHandler.class);
-
     @ExceptionHandler(DomainException.class)
     ResponseEntity<ProblemDetail> domain(DomainException e, HttpServletRequest req) {
         return build(e.status(), e.code(), e.getMessage(), e.violations(), req);
@@ -41,9 +47,56 @@ public class ProblemHandler {
         return build(HttpStatus.BAD_REQUEST, "VALIDATION_FAILED", "Validation failed", v, req);
     }
 
+    /**
+     * Constraints of the generated API interfaces on query/form parameters ({@code @Min}, {@code @Max}, ...) and on
+     * request bodies validated as method arguments.
+     */
+    @ExceptionHandler(HandlerMethodValidationException.class)
+    ResponseEntity<ProblemDetail> methodValidation(HandlerMethodValidationException e, HttpServletRequest req) {
+        List<FieldViolation> v = new ArrayList<>();
+        for (ParameterValidationResult r : e.getParameterValidationResults()) {
+            if (r instanceof ParameterErrors errors) {
+                errors.getFieldErrors().forEach(fe -> v.add(new FieldViolation(fe.getField(), toCode(fe.getCode()))));
+            } else {
+                String field = r.getMethodParameter().getParameterName();
+                r.getResolvableErrors().forEach(err -> v.add(new FieldViolation(field, toCode(lastCode(err)))));
+            }
+        }
+        return build(HttpStatus.BAD_REQUEST, "VALIDATION_FAILED", "Validation failed", v, req);
+    }
+
+    /**
+     * Parameter constraints of the generated API interfaces, which carry {@code @Validated}: method validation
+     * reports them as constraint violations ({@code listProposals.size} → field {@code size}).
+     */
+    @ExceptionHandler(ConstraintViolationException.class)
+    ResponseEntity<ProblemDetail> constraintViolation(ConstraintViolationException e, HttpServletRequest req) {
+        List<FieldViolation> v = e.getConstraintViolations().stream()
+                .map(cv -> new FieldViolation(
+                        lastNode(cv.getPropertyPath()),
+                        toCode(cv.getConstraintDescriptor()
+                                .getAnnotation()
+                                .annotationType()
+                                .getSimpleName())))
+                .toList();
+        return build(HttpStatus.BAD_REQUEST, "VALIDATION_FAILED", "Validation failed", v, req);
+    }
+
+    /** A query or form value of the wrong type (e.g. an unknown enum constant) is a field error; a bad path id is not. */
+    @ExceptionHandler(MethodArgumentTypeMismatchException.class)
+    ResponseEntity<ProblemDetail> typeMismatch(MethodArgumentTypeMismatchException e, HttpServletRequest req) {
+        if (e.getParameter().hasParameterAnnotation(PathVariable.class))
+            return build(HttpStatus.BAD_REQUEST, "MALFORMED_REQUEST", "Malformed request", List.of(), req);
+        return build(
+                HttpStatus.BAD_REQUEST,
+                "VALIDATION_FAILED",
+                "Validation failed",
+                List.of(new FieldViolation(e.getName(), "UNKNOWN")),
+                req);
+    }
+
     @ExceptionHandler({
         HttpMessageNotReadableException.class,
-        MethodArgumentTypeMismatchException.class,
         MissingServletRequestParameterException.class,
         MissingServletRequestPartException.class
     })
@@ -114,5 +167,17 @@ public class ProblemHandler {
             case "Pattern" -> "BAD_FORMAT";
             default -> "INVALID";
         };
+    }
+
+    /** The most specific code of a constraint error is the last one: the constraint's simple name. */
+    private static String lastCode(MessageSourceResolvable err) {
+        String[] codes = err.getCodes();
+        return Objects.isNull(codes) || codes.length == 0 ? null : codes[codes.length - 1];
+    }
+
+    private static String lastNode(Path path) {
+        String name = null;
+        for (Path.Node node : path) name = node.getName();
+        return name;
     }
 }

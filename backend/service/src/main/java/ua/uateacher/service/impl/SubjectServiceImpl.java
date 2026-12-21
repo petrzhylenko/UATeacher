@@ -8,7 +8,7 @@ import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import ua.uateacher.common.dto.SubjectResponse;
+import ua.uateacher.contract.model.SubjectResponse;
 import ua.uateacher.persistence.jpa.entity.Subject;
 import ua.uateacher.persistence.jpa.repository.SubjectRepository;
 import ua.uateacher.service.SubjectService;

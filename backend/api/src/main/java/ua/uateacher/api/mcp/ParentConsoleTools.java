@@ -6,16 +6,17 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.ai.mcp.annotation.McpTool;
 import org.springframework.ai.mcp.annotation.McpToolParam;
 import org.springframework.stereotype.Component;
-import ua.uateacher.common.dto.CurriculumResponse;
-import ua.uateacher.common.dto.CurriculumVersionResponse;
-import ua.uateacher.common.dto.DocumentDetailResponse;
-import ua.uateacher.common.dto.DocumentSummaryResponse;
-import ua.uateacher.common.dto.LessonSummaryResponse;
-import ua.uateacher.common.dto.MaterialDetailResponse;
-import ua.uateacher.common.dto.PageTextResponse;
-import ua.uateacher.common.dto.ProposalResponse;
-import ua.uateacher.common.dto.SubjectResponse;
-import ua.uateacher.common.dto.VersionStatusResponse;
+import ua.uateacher.common.domain.ProposalStatus;
+import ua.uateacher.contract.model.CurriculumResponse;
+import ua.uateacher.contract.model.CurriculumVersionResponse;
+import ua.uateacher.contract.model.DocumentDetailResponse;
+import ua.uateacher.contract.model.DocumentSummaryResponse;
+import ua.uateacher.contract.model.LessonSummaryResponse;
+import ua.uateacher.contract.model.MaterialDetailResponse;
+import ua.uateacher.contract.model.PageTextResponse;
+import ua.uateacher.contract.model.ProposalResponse;
+import ua.uateacher.contract.model.SubjectResponse;
+import ua.uateacher.contract.model.VersionStatusResponse;
 import ua.uateacher.service.CurriculumQueryService;
 import ua.uateacher.service.DocumentPageService;
 import ua.uateacher.service.DocumentQueryService;
@@ -71,10 +72,8 @@ public class ParentConsoleTools {
     @McpTool(name = "list_proposals", description = "Extraction proposals of a document version, optionally by status.")
     public List<ProposalResponse> listProposals(
             @McpToolParam(description = "Document version id (UUID)") UUID versionId,
-            @McpToolParam(
-                            description = "PENDING, APPROVED, EDITED, REJECTED or APPLIED; empty for all",
-                            required = false)
-                    String status) {
+            @McpToolParam(description = "Only proposals in this status; absent for all", required = false)
+                    ProposalStatus status) {
         return context.call("list_proposals", () -> review.list(versionId, status, 0, 200));
     }
 

@@ -1,8 +1,8 @@
 package ua.uateacher.service;
 
 import java.util.UUID;
-import ua.uateacher.common.dto.DocumentUploadRequest;
-import ua.uateacher.common.dto.UploadedResponse;
+import ua.uateacher.contract.model.UploadedResponse;
+import ua.uateacher.service.model.DocumentUploadRequest;
 
 /** Upload of documents and new versions, and reprocessing (S-04.1). Each new version is queued for processing. */
 public interface DocumentUploadService {

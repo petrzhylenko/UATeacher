@@ -244,4 +244,25 @@ class PlatformIT {
                 .isEqualTo("MALFORMED_REQUEST");
         assertThat(mvc.get().uri("/api/student/today")).hasStatus(HttpStatus.FORBIDDEN);
     }
+
+    /** Constraints and enums of the OpenAPI contract are enforced on parameters (D-99). */
+    @Test
+    void contractParametersAreValidated() {
+        assertThat(mvc.get().uri("/api/parent/document-versions/{id}/proposals?size=900", UUID.randomUUID()))
+                .hasStatus(HttpStatus.BAD_REQUEST)
+                .bodyJson()
+                .satisfies(j -> {
+                    assertThat(j).extractingPath("$.code").isEqualTo("VALIDATION_FAILED");
+                    assertThat(j).extractingPath("$.errors[0].field").isEqualTo("size");
+                    assertThat(j).extractingPath("$.errors[0].code").isEqualTo("OUT_OF_RANGE");
+                });
+        assertThat(mvc.get().uri("/api/parent/admin/dead-letters?status=NOPE"))
+                .hasStatus(HttpStatus.BAD_REQUEST)
+                .bodyJson()
+                .satisfies(j -> {
+                    assertThat(j).extractingPath("$.code").isEqualTo("VALIDATION_FAILED");
+                    assertThat(j).extractingPath("$.errors[0].field").isEqualTo("status");
+                    assertThat(j).extractingPath("$.errors[0].code").isEqualTo("UNKNOWN");
+                });
+    }
 }

@@ -1,5 +1,6 @@
 // Business logic: services (transactions), MapStruct mappers entity → DTO, prompt registry, schemas.
 dependencies {
+    api(project(":contract"))
     api(project(":persistence"))
     api(project(":integration"))
     api(project(":messaging"))

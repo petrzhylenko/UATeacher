@@ -1,72 +1,56 @@
 package ua.uateacher.api.controller;
 
-import jakarta.validation.Valid;
 import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PathVariable;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
-import ua.uateacher.common.dto.BulkApproveRequest;
-import ua.uateacher.common.dto.BulkApprovedResponse;
-import ua.uateacher.common.dto.CompleteReviewRequest;
-import ua.uateacher.common.dto.DecideRequest;
-import ua.uateacher.common.dto.EditProposalRequest;
-import ua.uateacher.common.dto.ProposalResponse;
-import ua.uateacher.common.dto.ReviewCompletedResponse;
+import ua.uateacher.common.domain.ProposalStatus;
+import ua.uateacher.contract.api.ReviewApi;
+import ua.uateacher.contract.model.BulkApproveRequest;
+import ua.uateacher.contract.model.BulkApprovedResponse;
+import ua.uateacher.contract.model.CompleteReviewRequest;
+import ua.uateacher.contract.model.DecideRequest;
+import ua.uateacher.contract.model.EditProposalRequest;
+import ua.uateacher.contract.model.ProposalResponse;
+import ua.uateacher.contract.model.ReviewCompletedResponse;
 import ua.uateacher.service.ProposalReviewService;
 import ua.uateacher.service.ReviewCompletionService;
 
 /** Review of extraction proposals (S-04.5). */
 @RestController
-@RequestMapping("/api/parent")
 @RequiredArgsConstructor
-public class ProposalReviewController {
-    static final double DEFAULT_MIN_CONFIDENCE = 0.9;
-    static final int MAX_PAGE_SIZE = 500;
-
+public class ProposalReviewController implements ReviewApi {
     private final ProposalReviewService review;
     private final ReviewCompletionService completion;
 
-    @GetMapping("/document-versions/{id}/proposals")
-    public List<ProposalResponse> proposals(
-            @PathVariable UUID id,
-            @RequestParam(required = false) String status,
-            @RequestParam(defaultValue = "0") int page,
-            @RequestParam(defaultValue = "200") int size) {
-        return review.list(id, status, page, Math.clamp(size, 1, MAX_PAGE_SIZE));
+    @Override
+    public List<ProposalResponse> listProposals(UUID id, ProposalStatus status, Integer page, Integer size) {
+        return review.list(id, status, page, size);
     }
 
-    @PostMapping("/proposals/{id}/approve")
-    public ProposalResponse approve(@PathVariable UUID id, @Valid @RequestBody DecideRequest body) {
+    @Override
+    public ProposalResponse approveProposal(UUID id, DecideRequest body) {
         return review.approve(id, body.version());
     }
 
-    @PostMapping("/proposals/{id}/reject")
-    public ProposalResponse reject(@PathVariable UUID id, @Valid @RequestBody DecideRequest body) {
+    @Override
+    public ProposalResponse rejectProposal(UUID id, DecideRequest body) {
         return review.reject(id, body.version());
     }
 
-    @PostMapping("/proposals/{id}/edit")
-    public ProposalResponse edit(@PathVariable UUID id, @Valid @RequestBody EditProposalRequest body) {
+    @Override
+    public ProposalResponse editProposal(UUID id, EditProposalRequest body) {
         return review.edit(id, body.version(), body.payload());
     }
 
-    @PostMapping("/document-versions/{id}/proposals/bulk-approve")
-    public BulkApprovedResponse bulkApprove(@PathVariable UUID id, @Valid @RequestBody BulkApproveRequest body) {
-        double min = Objects.requireNonNullElse(body.minConfidence(), DEFAULT_MIN_CONFIDENCE);
-        return new BulkApprovedResponse(review.bulkApprove(id, min));
+    @Override
+    public BulkApprovedResponse bulkApproveProposals(UUID id, BulkApproveRequest body) {
+        return new BulkApprovedResponse(review.bulkApprove(id, body.minConfidence()));
     }
 
-    @PostMapping("/document-versions/{id}/complete-review")
-    public ReviewCompletedResponse complete(
-            @PathVariable UUID id, @RequestBody(required = false) CompleteReviewRequest body) {
-        boolean rejectRemaining = Objects.nonNull(body) && Boolean.TRUE.equals(body.rejectRemaining());
-        return completion.complete(id, rejectRemaining);
+    @Override
+    public ReviewCompletedResponse completeReview(UUID id, CompleteReviewRequest body) {
+        return completion.complete(id, Objects.nonNull(body) && Boolean.TRUE.equals(body.rejectRemaining()));
     }
 }

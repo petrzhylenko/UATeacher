@@ -15,7 +15,8 @@ interface Props {
 export function ProposalCard({ proposal: p, selected, busy, onSelect, onApprove, onReject, onEdit }: Props) {
   const { t } = useTranslation();
   const [editing, setEditing] = useState(false);
-  const payload = p.editedPayload ?? p.payload;
+  // The payload follows the AI schema of the proposal type (contracts/ai), which the API leaves free-form.
+  const payload = (p.editedPayload ?? p.payload) as CompetencyPayload | LessonPayload;
   const decided = p.status !== 'PENDING';
   const percent = p.confidence == null ? null : Math.round(p.confidence * 100);
   return (

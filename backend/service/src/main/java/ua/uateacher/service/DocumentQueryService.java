@@ -2,9 +2,9 @@ package ua.uateacher.service;
 
 import java.util.List;
 import java.util.UUID;
-import ua.uateacher.common.dto.DocumentDetailResponse;
-import ua.uateacher.common.dto.DocumentSummaryResponse;
-import ua.uateacher.common.dto.VersionStatusResponse;
+import ua.uateacher.contract.model.DocumentDetailResponse;
+import ua.uateacher.contract.model.DocumentSummaryResponse;
+import ua.uateacher.contract.model.VersionStatusResponse;
 import ua.uateacher.service.model.DocumentVersionView;
 
 /** The household's document registry (S-04.1). */

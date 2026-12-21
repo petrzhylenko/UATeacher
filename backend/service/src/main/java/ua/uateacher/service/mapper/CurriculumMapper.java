@@ -2,9 +2,9 @@ package ua.uateacher.service.mapper;
 
 import java.util.List;
 import org.mapstruct.Mapper;
-import ua.uateacher.common.dto.CompetencyDependencyResponse;
-import ua.uateacher.common.dto.CompetencyResponse;
-import ua.uateacher.common.dto.SubjectResponse;
+import ua.uateacher.contract.model.CompetencyDependencyResponse;
+import ua.uateacher.contract.model.CompetencyResponse;
+import ua.uateacher.contract.model.SubjectResponse;
 import ua.uateacher.persistence.jpa.entity.Competency;
 import ua.uateacher.persistence.jpa.entity.CompetencyDependency;
 import ua.uateacher.persistence.jpa.entity.Subject;

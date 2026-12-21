@@ -3,9 +3,9 @@ package ua.uateacher.service.mapper;
 import java.util.List;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
-import ua.uateacher.common.dto.CompetencyRefResponse;
-import ua.uateacher.common.dto.MaterialResponse;
-import ua.uateacher.common.dto.MaterialWithTextResponse;
+import ua.uateacher.contract.model.CompetencyRefResponse;
+import ua.uateacher.contract.model.MaterialResponse;
+import ua.uateacher.contract.model.MaterialWithTextResponse;
 import ua.uateacher.persistence.jpa.entity.LearningMaterial;
 import ua.uateacher.service.model.CompetencyView;
 

@@ -1,17 +1,27 @@
 import { useTranslation } from 'react-i18next';
 import { Link, useSearchParams } from 'react-router';
-import { api, P } from '../api/client';
-import type { Material, Subject } from '../api/types';
+import { call, client } from '../api/client';
 import { ErrorMessage } from '../components/ErrorMessage';
 import { useLoad } from '../components/useLoad';
 
 export function MaterialsPage() {
   const { t } = useTranslation();
   const [params, setParams] = useSearchParams();
-  const subjects = useLoad(() => api.get<Subject[]>(`${P}/subjects`), []);
+  const subjects = useLoad(() => call(client.GET('/subjects')), []);
   const query = params.toString();
   const { data, error } = useLoad(
-    () => api.get<{ lesson: Material; childCount: number }[]>(`${P}/materials?${query}`),
+    () =>
+      call(
+        client.GET('/materials', {
+          params: {
+            query: {
+              subjectCode: params.get('subjectCode') || undefined,
+              grade: params.get('grade') ? Number(params.get('grade')) : undefined,
+              document: params.get('document') || undefined,
+            },
+          },
+        }),
+      ),
     [query],
   );
   const set = (k: string, v: string) => {

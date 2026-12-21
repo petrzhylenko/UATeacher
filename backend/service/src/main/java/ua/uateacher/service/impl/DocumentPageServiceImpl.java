@@ -8,9 +8,9 @@ import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import ua.uateacher.common.domain.ParsedPage;
-import ua.uateacher.common.dto.PageInfoResponse;
-import ua.uateacher.common.dto.PageTextResponse;
 import ua.uateacher.common.security.RequestContext;
+import ua.uateacher.contract.model.PageInfoResponse;
+import ua.uateacher.contract.model.PageTextResponse;
 import ua.uateacher.service.DocumentPageService;
 import ua.uateacher.service.DocumentQueryService;
 import ua.uateacher.service.MediaService;
@@ -28,7 +28,7 @@ public class DocumentPageServiceImpl implements DocumentPageService {
         return parsedPages(versionId).stream()
                 .map(p -> new PageInfoResponse(
                         p.page(),
-                        p.source().name(),
+                        p.source(),
                         Objects.isNull(p.text()) ? 0 : p.text().length()))
                 .toList();
     }
@@ -36,7 +36,7 @@ public class DocumentPageServiceImpl implements DocumentPageService {
     @Override
     public PageTextResponse pageText(UUID versionId, int page) {
         ParsedPage p = page(versionId, page);
-        return new PageTextResponse(p.page(), p.source().name(), p.text());
+        return new PageTextResponse(p.page(), p.source(), p.text());
     }
 
     @Override

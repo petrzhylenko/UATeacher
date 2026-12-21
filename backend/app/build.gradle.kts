@@ -15,6 +15,8 @@ dependencies {
     testImplementation("org.testcontainers:testcontainers-rabbitmq")
     testImplementation("com.tngtech.archunit:archunit-junit5:1.5.1")
     testImplementation("org.apache.pdfbox:pdfbox")
+    testImplementation("com.networknt:json-schema-validator")
+    testImplementation("tools.jackson.dataformat:jackson-dataformat-yaml")
     testRuntimeOnly("com.github.jai-imageio:jai-imageio-jpeg2000")
     testRuntimeOnly("org.apache.pdfbox:jbig2-imageio")
 }

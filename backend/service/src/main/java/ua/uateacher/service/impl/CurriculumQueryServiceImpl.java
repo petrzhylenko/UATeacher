@@ -12,13 +12,13 @@ import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import ua.uateacher.common.dto.CompetencyResponse;
-import ua.uateacher.common.dto.CurriculumNodeResponse;
-import ua.uateacher.common.dto.CurriculumResponse;
-import ua.uateacher.common.dto.CurriculumSubjectTreeResponse;
-import ua.uateacher.common.dto.CurriculumVersionResponse;
-import ua.uateacher.common.dto.CurriculumVersionSummaryResponse;
 import ua.uateacher.common.security.RequestContext;
+import ua.uateacher.contract.model.CompetencyResponse;
+import ua.uateacher.contract.model.CurriculumNodeResponse;
+import ua.uateacher.contract.model.CurriculumResponse;
+import ua.uateacher.contract.model.CurriculumSubjectTreeResponse;
+import ua.uateacher.contract.model.CurriculumVersionResponse;
+import ua.uateacher.contract.model.CurriculumVersionSummaryResponse;
 import ua.uateacher.persistence.jpa.entity.Competency;
 import ua.uateacher.persistence.jpa.entity.Curriculum;
 import ua.uateacher.persistence.jpa.entity.CurriculumNode;
@@ -32,6 +32,7 @@ import ua.uateacher.persistence.jpa.repository.CurriculumSubjectRepository;
 import ua.uateacher.persistence.jpa.repository.CurriculumVersionRepository;
 import ua.uateacher.service.CurriculumQueryService;
 import ua.uateacher.service.mapper.CurriculumMapper;
+import ua.uateacher.service.validation.CurriculumValidator;
 
 @Service
 @RequiredArgsConstructor
@@ -45,6 +46,7 @@ public class CurriculumQueryServiceImpl implements CurriculumQueryService {
     private final CompetencyDependencyRepository dependencies;
     private final CurriculumSupport support;
     private final CurriculumMapper mapper;
+    private final CurriculumValidator validator;
 
     @Override
     public List<CurriculumResponse> curricula() {
@@ -57,7 +59,7 @@ public class CurriculumQueryServiceImpl implements CurriculumQueryService {
         return new CurriculumResponse(
                 c.getId(),
                 c.getName(),
-                c.getKind().name(),
+                c.getKind(),
                 c.getAuthors(),
                 c.getIssuer(),
                 Objects.isNull(c.getHouseholdId()),
@@ -68,12 +70,8 @@ public class CurriculumQueryServiceImpl implements CurriculumQueryService {
 
     private CurriculumVersionSummaryResponse summary(CurriculumVersion v) {
         return new CurriculumVersionSummaryResponse(
-                v.getId(),
-                v.getEditionLabel(),
-                v.getStatus().name(),
-                v.getSourceDocumentVersionId(),
-                v.getActivatedAt(),
-                (int) versions.countCompetencies(v.getId()));
+                v.getId(), v.getEditionLabel(), v.getStatus(), v.getSourceDocumentVersionId(), v.getActivatedAt(), (int)
+                        versions.countCompetencies(v.getId()));
     }
 
     @Override
@@ -85,18 +83,18 @@ public class CurriculumQueryServiceImpl implements CurriculumQueryService {
         subjectsOfVersion.sort(
                 Comparator.comparing((CurriculumSubject s) -> s.getSubject().getNameUk())
                         .thenComparing(CurriculumSubject::getGradeFrom));
-        return CurriculumVersionResponse.builder()
-                .id(v.getId())
-                .curriculumId(v.getCurriculumId())
-                .curriculumName(ov.curriculum().getName())
-                .editionLabel(v.getEditionLabel())
-                .status(v.getStatus().name())
-                .sourceDocumentVersionId(v.getSourceDocumentVersionId())
-                .activatedAt(v.getActivatedAt())
-                .version(v.getVersion())
-                .subjects(subjectsOfVersion.stream().map(this::subjectTree).toList())
-                .dependencies(mapper.dependencies(dependencies.ofVersion(versionId)))
-                .build();
+        return new CurriculumVersionResponse(
+                v.getId(),
+                v.getCurriculumId(),
+                ov.curriculum().getName(),
+                v.getEditionLabel(),
+                v.getStatus(),
+                v.getSourceDocumentVersionId(),
+                v.getActivatedAt(),
+                v.getVersion(),
+                validator.isEditable(ov.curriculum(), v),
+                subjectsOfVersion.stream().map(this::subjectTree).toList(),
+                mapper.dependencies(dependencies.ofVersion(versionId)));
     }
 
     private CurriculumSubjectTreeResponse subjectTree(CurriculumSubject cs) {
@@ -127,7 +125,7 @@ public class CurriculumQueryServiceImpl implements CurriculumQueryService {
                 .map(n -> new CurriculumNodeResponse(
                         n.getId(),
                         n.getParentId(),
-                        n.getNodeType().name(),
+                        n.getNodeType(),
                         n.getTitle(),
                         n.getOrdinal(),
                         subtree(n.getId(), children, byNode),

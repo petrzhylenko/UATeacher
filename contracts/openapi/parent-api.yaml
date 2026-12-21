@@ -1,0 +1,945 @@
+openapi: 3.0.3
+info:
+  title: UATeacher parent console API
+  version: 0.1.0
+  description: |
+    REST API of the parent console (ARCH-06). This file is the source of truth (API-first, D-99): the backend
+    generates its DTO records and Spring API interfaces from it, the web console generates its TypeScript types.
+    Errors are RFC 9457 problem details; `code` is stable and translated by the UI. Fields that are not set are
+    omitted from responses.
+servers:
+  - url: /api/parent
+tags:
+  - name: Documents
+  - name: Review
+  - name: Materials
+  - name: Curriculum
+  - name: Parent
+  - name: Admin
+
+paths:
+  # ------------------------------------------------------------------ documents (S-04.1, S-04.6)
+  /documents:
+    get:
+      tags: [Documents]
+      operationId: listDocuments
+      summary: The household's documents with their latest version
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {type: array, items: {$ref: '#/components/schemas/DocumentSummaryResponse'}}
+        default: {$ref: '#/components/responses/Problem'}
+    post:
+      tags: [Documents]
+      operationId: uploadDocument
+      summary: Uploads a PDF as a new document; processing starts in the background
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file, docType, title]
+              properties:
+                file: {type: string, format: binary}
+                docType: {$ref: '#/components/schemas/DocType'}
+                title: {type: string, minLength: 1, maxLength: 300}
+                subjectCode: {type: string}
+                gradeFrom: {type: integer, minimum: 1, maximum: 12}
+                gradeTo: {type: integer, minimum: 1, maximum: 12}
+                authors: {type: string, maxLength: 300}
+                publisher: {type: string, maxLength: 300}
+                publicationYear: {type: integer, minimum: 1900, maximum: 2100}
+                isbn: {type: string, maxLength: 20}
+      responses:
+        '201':
+          description: Created
+          content: {application/json: {schema: {$ref: '#/components/schemas/UploadedResponse'}}}
+        default: {$ref: '#/components/responses/Problem'}
+  /documents/{id}:
+    parameters: [{$ref: '#/components/parameters/Id'}]
+    get:
+      tags: [Documents]
+      operationId: getDocument
+      responses:
+        '200':
+          description: OK
+          content: {application/json: {schema: {$ref: '#/components/schemas/DocumentDetailResponse'}}}
+        default: {$ref: '#/components/responses/Problem'}
+  /documents/{id}/versions:
+    parameters: [{$ref: '#/components/parameters/Id'}]
+    post:
+      tags: [Documents]
+      operationId: uploadDocumentVersion
+      summary: Uploads a new file version of an existing document
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file: {type: string, format: binary}
+      responses:
+        '201':
+          description: Created
+          content: {application/json: {schema: {$ref: '#/components/schemas/UploadedResponse'}}}
+        default: {$ref: '#/components/responses/Problem'}
+  /document-versions/{id}:
+    parameters: [{$ref: '#/components/parameters/Id'}]
+    get:
+      tags: [Documents]
+      operationId: getVersionStatus
+      summary: Version state, proposal counts by status and extraction runs
+      responses:
+        '200':
+          description: OK
+          content: {application/json: {schema: {$ref: '#/components/schemas/VersionStatusResponse'}}}
+        default: {$ref: '#/components/responses/Problem'}
+  /document-versions/{id}/reprocess:
+    parameters: [{$ref: '#/components/parameters/Id'}]
+    post:
+      tags: [Documents]
+      operationId: reprocessVersion
+      summary: Queues a FAILED version for processing again
+      responses:
+        '202': {description: Accepted}
+        default: {$ref: '#/components/responses/Problem'}
+  /document-versions/{id}/file:
+    parameters: [{$ref: '#/components/parameters/Id'}]
+    get:
+      tags: [Documents]
+      operationId: getVersionFile
+      responses:
+        '200':
+          description: The original PDF
+          content: {application/pdf: {schema: {type: string, format: binary}}}
+        default: {$ref: '#/components/responses/Problem'}
+  /document-versions/{id}/pages:
+    parameters: [{$ref: '#/components/parameters/Id'}]
+    get:
+      tags: [Documents]
+      operationId: listPages
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {type: array, items: {$ref: '#/components/schemas/PageInfoResponse'}}
+        default: {$ref: '#/components/responses/Problem'}
+  /document-versions/{id}/pages/{n}:
+    parameters: [{$ref: '#/components/parameters/Id'}, {$ref: '#/components/parameters/PageNumber'}]
+    get:
+      tags: [Documents]
+      operationId: getPageImage
+      responses:
+        '200':
+          description: Rendered page (D-83)
+          content: {image/png: {schema: {type: string, format: binary}}}
+        default: {$ref: '#/components/responses/Problem'}
+  /document-versions/{id}/pages/{n}/text:
+    parameters: [{$ref: '#/components/parameters/Id'}, {$ref: '#/components/parameters/PageNumber'}]
+    get:
+      tags: [Documents]
+      operationId: getPageText
+      responses:
+        '200':
+          description: OK
+          content: {application/json: {schema: {$ref: '#/components/schemas/PageTextResponse'}}}
+        default: {$ref: '#/components/responses/Problem'}
+
+  # ------------------------------------------------------------------ review (S-04.5)
+  /document-versions/{id}/proposals:
+    parameters: [{$ref: '#/components/parameters/Id'}]
+    get:
+      tags: [Review]
+      operationId: listProposals
+      parameters:
+        - {name: status, in: query, schema: {$ref: '#/components/schemas/ProposalStatus'}}
+        - {name: page, in: query, schema: {type: integer, minimum: 0, default: 0}}
+        - {name: size, in: query, schema: {type: integer, minimum: 1, maximum: 500, default: 200}}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {type: array, items: {$ref: '#/components/schemas/ProposalResponse'}}
+        default: {$ref: '#/components/responses/Problem'}
+  /proposals/{id}/approve:
+    parameters: [{$ref: '#/components/parameters/Id'}]
+    post:
+      tags: [Review]
+      operationId: approveProposal
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/DecideRequest'}}}
+      responses:
+        '200':
+          description: OK
+          content: {application/json: {schema: {$ref: '#/components/schemas/ProposalResponse'}}}
+        default: {$ref: '#/components/responses/Problem'}
+  /proposals/{id}/reject:
+    parameters: [{$ref: '#/components/parameters/Id'}]
+    post:
+      tags: [Review]
+      operationId: rejectProposal
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/DecideRequest'}}}
+      responses:
+        '200':
+          description: OK
+          content: {application/json: {schema: {$ref: '#/components/schemas/ProposalResponse'}}}
+        default: {$ref: '#/components/responses/Problem'}
+  /proposals/{id}/edit:
+    parameters: [{$ref: '#/components/parameters/Id'}]
+    post:
+      tags: [Review]
+      operationId: editProposal
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/EditProposalRequest'}}}
+      responses:
+        '200':
+          description: OK
+          content: {application/json: {schema: {$ref: '#/components/schemas/ProposalResponse'}}}
+        default: {$ref: '#/components/responses/Problem'}
+  /document-versions/{id}/proposals/bulk-approve:
+    parameters: [{$ref: '#/components/parameters/Id'}]
+    post:
+      tags: [Review]
+      operationId: bulkApproveProposals
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/BulkApproveRequest'}}}
+      responses:
+        '200':
+          description: OK
+          content: {application/json: {schema: {$ref: '#/components/schemas/BulkApprovedResponse'}}}
+        default: {$ref: '#/components/responses/Problem'}
+  /document-versions/{id}/complete-review:
+    parameters: [{$ref: '#/components/parameters/Id'}]
+    post:
+      tags: [Review]
+      operationId: completeReview
+      requestBody:
+        required: false
+        content: {application/json: {schema: {$ref: '#/components/schemas/CompleteReviewRequest'}}}
+      responses:
+        '200':
+          description: OK
+          content: {application/json: {schema: {$ref: '#/components/schemas/ReviewCompletedResponse'}}}
+        default: {$ref: '#/components/responses/Problem'}
+
+  # ------------------------------------------------------------------ materials
+  /materials:
+    get:
+      tags: [Materials]
+      operationId: listLessons
+      parameters:
+        - {name: subjectCode, in: query, schema: {type: string}}
+        - {name: grade, in: query, schema: {type: integer, minimum: 1, maximum: 12}}
+        - {name: document, in: query, description: Document version id, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {type: array, items: {$ref: '#/components/schemas/LessonSummaryResponse'}}
+        default: {$ref: '#/components/responses/Problem'}
+  /materials/{id}:
+    parameters: [{$ref: '#/components/parameters/Id'}]
+    get:
+      tags: [Materials]
+      operationId: getMaterial
+      responses:
+        '200':
+          description: OK
+          content: {application/json: {schema: {$ref: '#/components/schemas/MaterialDetailResponse'}}}
+        default: {$ref: '#/components/responses/Problem'}
+
+  # ------------------------------------------------------------------ curriculum (S-03.1, S-03.2)
+  /subjects:
+    get:
+      tags: [Curriculum]
+      operationId: listSubjects
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {type: array, items: {$ref: '#/components/schemas/SubjectResponse'}}
+        default: {$ref: '#/components/responses/Problem'}
+  /curricula:
+    get:
+      tags: [Curriculum]
+      operationId: listCurricula
+      summary: The household's curricula and the shared catalog
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {type: array, items: {$ref: '#/components/schemas/CurriculumResponse'}}
+        default: {$ref: '#/components/responses/Problem'}
+    post:
+      tags: [Curriculum]
+      operationId: createCurriculum
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/CreateCurriculumRequest'}}}
+      responses:
+        '201': {$ref: '#/components/responses/Created'}
+        default: {$ref: '#/components/responses/Problem'}
+  /curricula/{id}/versions:
+    parameters: [{$ref: '#/components/parameters/Id'}]
+    post:
+      tags: [Curriculum]
+      operationId: createCurriculumVersion
+      summary: New DRAFT edition, empty or copied from a version of the same curriculum (D-98)
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/CreateCurriculumVersionRequest'}}}
+      responses:
+        '201': {$ref: '#/components/responses/Created'}
+        default: {$ref: '#/components/responses/Problem'}
+  /curriculum-versions/{id}:
+    parameters: [{$ref: '#/components/parameters/Id'}]
+    get:
+      tags: [Curriculum]
+      operationId: getCurriculumVersion
+      responses:
+        '200':
+          description: OK
+          content: {application/json: {schema: {$ref: '#/components/schemas/CurriculumVersionResponse'}}}
+        default: {$ref: '#/components/responses/Problem'}
+  /curriculum-versions/{id}/subjects:
+    parameters: [{$ref: '#/components/parameters/Id'}]
+    post:
+      tags: [Curriculum]
+      operationId: addCurriculumSubject
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/AddCurriculumSubjectRequest'}}}
+      responses:
+        '201': {$ref: '#/components/responses/Created'}
+        default: {$ref: '#/components/responses/Problem'}
+  /curriculum-versions/{id}/nodes:
+    parameters: [{$ref: '#/components/parameters/Id'}]
+    post:
+      tags: [Curriculum]
+      operationId: addCurriculumNode
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/AddCurriculumNodeRequest'}}}
+      responses:
+        '201': {$ref: '#/components/responses/Created'}
+        default: {$ref: '#/components/responses/Problem'}
+  /curriculum-versions/{id}/activate:
+    parameters: [{$ref: '#/components/parameters/Id'}]
+    post:
+      tags: [Curriculum]
+      operationId: activateCurriculumVersion
+      summary: Activates a DRAFT version; the previous ACTIVE version of the curriculum is retired
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/ActivateRequest'}}}
+      responses:
+        '204': {description: Activated}
+        default: {$ref: '#/components/responses/Problem'}
+  /curriculum-nodes/{id}:
+    parameters: [{$ref: '#/components/parameters/Id'}]
+    patch:
+      tags: [Curriculum]
+      operationId: updateCurriculumNode
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/UpdateCurriculumNodeRequest'}}}
+      responses:
+        '204': {description: Updated}
+        default: {$ref: '#/components/responses/Problem'}
+    delete:
+      tags: [Curriculum]
+      operationId: deleteCurriculumNode
+      summary: Deletes an empty node (no children, no competencies)
+      responses:
+        '204': {description: Deleted}
+        default: {$ref: '#/components/responses/Problem'}
+  /curriculum-nodes/{id}/move:
+    parameters: [{$ref: '#/components/parameters/Id'}]
+    post:
+      tags: [Curriculum]
+      operationId: moveCurriculumNode
+      summary: Swaps the node with its previous or next sibling; nothing happens at the edge
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/MoveCurriculumNodeRequest'}}}
+      responses:
+        '204': {description: Moved}
+        default: {$ref: '#/components/responses/Problem'}
+  /curriculum-nodes/{id}/competencies:
+    parameters: [{$ref: '#/components/parameters/Id'}]
+    post:
+      tags: [Curriculum]
+      operationId: addCompetency
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/AddCompetencyRequest'}}}
+      responses:
+        '201': {$ref: '#/components/responses/Created'}
+        default: {$ref: '#/components/responses/Problem'}
+  /competencies/{id}:
+    parameters: [{$ref: '#/components/parameters/Id'}]
+    patch:
+      tags: [Curriculum]
+      operationId: updateCompetency
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/UpdateCompetencyRequest'}}}
+      responses:
+        '204': {description: Updated}
+        default: {$ref: '#/components/responses/Problem'}
+    delete:
+      tags: [Curriculum]
+      operationId: deleteCompetency
+      summary: Deletes a competency with its dependency edges
+      responses:
+        '204': {description: Deleted}
+        default: {$ref: '#/components/responses/Problem'}
+  /competencies/{id}/dependencies:
+    parameters: [{$ref: '#/components/parameters/Id'}]
+    post:
+      tags: [Curriculum]
+      operationId: addCompetencyDependency
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/AddDependencyRequest'}}}
+      responses:
+        '201': {$ref: '#/components/responses/Created'}
+        default: {$ref: '#/components/responses/Problem'}
+  /competency-dependencies/{id}:
+    parameters: [{$ref: '#/components/parameters/Id'}]
+    delete:
+      tags: [Curriculum]
+      operationId: deleteCompetencyDependency
+      responses:
+        '204': {description: Deleted}
+        default: {$ref: '#/components/responses/Problem'}
+
+  # ------------------------------------------------------------------ parent and admin
+  /me:
+    get:
+      tags: [Parent]
+      operationId: getMe
+      summary: The signed-in parent (ARCH-06 §4.2)
+      responses:
+        '200':
+          description: OK
+          content: {application/json: {schema: {$ref: '#/components/schemas/MeResponse'}}}
+        default: {$ref: '#/components/responses/Problem'}
+  /admin/dead-letters:
+    get:
+      tags: [Admin]
+      operationId: listDeadLetters
+      parameters:
+        - {name: status, in: query, schema: {$ref: '#/components/schemas/DeadLetterStatus'}}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {type: array, items: {$ref: '#/components/schemas/DeadLetterResponse'}}
+        default: {$ref: '#/components/responses/Problem'}
+  /admin/dead-letters/{id}/replay:
+    parameters: [{$ref: '#/components/parameters/Id'}]
+    post:
+      tags: [Admin]
+      operationId: replayDeadLetter
+      responses:
+        '204': {description: Replayed}
+        default: {$ref: '#/components/responses/Problem'}
+  /admin/dead-letters/{id}/discard:
+    parameters: [{$ref: '#/components/parameters/Id'}]
+    post:
+      tags: [Admin]
+      operationId: discardDeadLetter
+      responses:
+        '204': {description: Discarded}
+        default: {$ref: '#/components/responses/Problem'}
+
+components:
+  parameters:
+    Id: {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+    PageNumber: {name: n, in: path, required: true, schema: {type: integer, minimum: 1}}
+
+  responses:
+    Created:
+      description: Created
+      content: {application/json: {schema: {$ref: '#/components/schemas/CreatedResponse'}}}
+    Problem:
+      description: Error (RFC 9457 problem details)
+      content: {application/problem+json: {schema: {$ref: '#/components/schemas/Problem'}}}
+
+  schemas:
+    # ---------------------------------------------------------------- shared
+    JsonValue:
+      description: Free-form JSON; proposal payloads follow their JSON schema in contracts/
+    Problem:
+      type: object
+      required: [status, code]
+      properties:
+        type: {type: string}
+        title: {type: string}
+        status: {type: integer}
+        detail: {type: string}
+        instance: {type: string}
+        code: {type: string, description: 'Stable error code, e.g. NOT_FOUND, VALIDATION_FAILED, STALE_VERSION'}
+        correlationId: {type: string, format: uuid}
+        errors:
+          type: array
+          items: {$ref: '#/components/schemas/FieldViolation'}
+    FieldViolation:
+      type: object
+      required: [field, code]
+      properties:
+        field: {type: string}
+        code: {type: string}
+        params: {type: object, additionalProperties: true}
+    CreatedResponse:
+      description: Id of a created resource
+      type: object
+      required: [id]
+      properties:
+        id: {type: string, format: uuid}
+
+    # ---------------------------------------------------------------- enums (mapped to ua.uateacher.common.domain)
+    DocType: {type: string, enum: [PROGRAM, TEXTBOOK, WORKBOOK, READER, OTHER]}
+    DocumentVersionStatus:
+      type: string
+      enum: [UPLOADED, PROCESSING, EXTRACTED, IN_REVIEW, ACTIVE, SUPERSEDED, FAILED]
+    ProposalType: {type: string, enum: [COMPETENCY, LEARNING_MATERIAL]}
+    ProposalStatus: {type: string, enum: [PENDING, APPROVED, EDITED, REJECTED, APPLIED]}
+    PageSource: {type: string, enum: [TEXT_LAYER, VISION, NONE]}
+    ExtractionKind: {type: string, enum: [PROGRAM, TEXTBOOK]}
+    RunStatus: {type: string, enum: [RUNNING, SUCCEEDED, FAILED]}
+    MaterialKind: {type: string, enum: [LESSON, THEORY, EXERCISE, READING_TEXT]}
+    MaterialStatus: {type: string, enum: [ACTIVE, RETIRED]}
+    CurriculumKind: {type: string, enum: [STANDARD_PROGRAM, MODEL_PROGRAM, SUBJECT_PROGRAM]}
+    CurriculumVersionStatus: {type: string, enum: [DRAFT, ACTIVE, RETIRED]}
+    NodeType: {type: string, enum: [SECTION, TOPIC, SUBTOPIC]}
+    DependencyOrigin: {type: string, enum: [PROGRAM_EXPLICIT, AI_PROPOSED_APPROVED, PARENT_MANUAL]}
+    DeadLetterStatus: {type: string, enum: [NEW, REPLAYED, DISCARDED]}
+    # API-only enums (generated)
+    DependencyStrength: {type: string, enum: [REQUIRED, RECOMMENDED]}
+    MoveDirection: {type: string, enum: [UP, DOWN]}
+
+    # ---------------------------------------------------------------- documents
+    DocumentVersionResponse:
+      description: One uploaded file version and its processing state
+      type: object
+      required: [id, documentId, versionNo, status, createdAt, updatedAt, version]
+      properties:
+        id: {type: string, format: uuid}
+        documentId: {type: string, format: uuid}
+        versionNo: {type: integer}
+        status: {$ref: '#/components/schemas/DocumentVersionStatus'}
+        statusReason: {type: string}
+        pageCount: {type: integer}
+        hasTextLayer: {type: boolean}
+        ocrRequired: {type: boolean}
+        createdAt: {type: string, format: date-time}
+        updatedAt: {type: string, format: date-time}
+        version: {type: integer}
+    DocumentSummaryResponse:
+      description: A document with its latest version
+      type: object
+      required: [id, docType, title, latestVersion]
+      properties:
+        id: {type: string, format: uuid}
+        docType: {$ref: '#/components/schemas/DocType'}
+        title: {type: string}
+        authors: {type: string}
+        publisher: {type: string}
+        publicationYear: {type: integer}
+        subjectId: {type: string, format: uuid}
+        gradeFrom: {type: integer}
+        gradeTo: {type: integer}
+        latestVersion: {$ref: '#/components/schemas/DocumentVersionResponse'}
+    DocumentDetailResponse:
+      description: A document with all its versions, newest first
+      type: object
+      required: [id, docType, title, versions]
+      properties:
+        id: {type: string, format: uuid}
+        docType: {$ref: '#/components/schemas/DocType'}
+        title: {type: string}
+        authors: {type: string}
+        publisher: {type: string}
+        publicationYear: {type: integer}
+        subjectId: {type: string, format: uuid}
+        gradeFrom: {type: integer}
+        gradeTo: {type: integer}
+        versions:
+          type: array
+          items: {$ref: '#/components/schemas/DocumentVersionResponse'}
+    UploadedResponse:
+      type: object
+      required: [documentId, documentVersionId]
+      properties:
+        documentId: {type: string, format: uuid}
+        documentVersionId: {type: string, format: uuid}
+    ExtractionRunResponse:
+      description: Progress of one extraction run
+      type: object
+      required: [id, kind, status, chunksTotal, chunksDone, chunksFailed, proposals]
+      properties:
+        id: {type: string, format: uuid}
+        kind: {$ref: '#/components/schemas/ExtractionKind'}
+        status: {$ref: '#/components/schemas/RunStatus'}
+        chunksTotal: {type: integer}
+        chunksDone: {type: integer}
+        chunksFailed: {type: integer}
+        proposals: {type: integer}
+        errorCode: {type: string}
+    VersionStatusResponse:
+      type: object
+      required: [version, proposalCounts, runs]
+      properties:
+        version: {$ref: '#/components/schemas/DocumentVersionResponse'}
+        proposalCounts:
+          description: Number of proposals by status
+          type: object
+          additionalProperties: {type: integer}
+        runs:
+          type: array
+          items: {$ref: '#/components/schemas/ExtractionRunResponse'}
+    PageInfoResponse:
+      type: object
+      required: [page, source, chars]
+      properties:
+        page: {type: integer}
+        source: {$ref: '#/components/schemas/PageSource'}
+        chars: {type: integer}
+    PageTextResponse:
+      type: object
+      required: [page, source, text]
+      properties:
+        page: {type: integer}
+        source: {$ref: '#/components/schemas/PageSource'}
+        text: {type: string}
+
+    # ---------------------------------------------------------------- review
+    ProposalResponse:
+      description: An extraction proposal under parent review (CT1)
+      type: object
+      required: [id, type, ordinal, status, payload, sourcePage, sourceQuote, quoteVerified, issues, version]
+      properties:
+        id: {type: string, format: uuid}
+        type: {$ref: '#/components/schemas/ProposalType'}
+        ordinal: {type: integer}
+        status: {$ref: '#/components/schemas/ProposalStatus'}
+        payload: {$ref: '#/components/schemas/JsonValue'}
+        editedPayload: {$ref: '#/components/schemas/JsonValue'}
+        sourcePage: {type: integer}
+        sourceQuote: {type: string}
+        quoteVerified: {type: boolean}
+        confidence: {type: number, format: double}
+        issues: {type: array, items: {type: string}}
+        appliedEntityId: {type: string, format: uuid}
+        decidedAt: {type: string, format: date-time}
+        version: {type: integer}
+    DecideRequest:
+      description: Approve or reject with the version the parent saw (optimistic concurrency)
+      type: object
+      required: [version]
+      properties:
+        version: {type: integer}
+    EditProposalRequest:
+      type: object
+      required: [version, payload]
+      properties:
+        version: {type: integer}
+        payload: {$ref: '#/components/schemas/JsonValue'}
+    BulkApproveRequest:
+      description: Approves every clean pending proposal at or above the confidence (default 0.9)
+      type: object
+      properties:
+        minConfidence: {type: number, format: double, minimum: 0, maximum: 1}
+    BulkApprovedResponse:
+      type: object
+      required: [approved]
+      properties:
+        approved: {type: integer}
+    CompleteReviewRequest:
+      type: object
+      properties:
+        rejectRemaining: {type: boolean}
+    ReviewCompletedResponse:
+      type: object
+      required: [documentVersionId, applied, materialsCreated]
+      properties:
+        documentVersionId: {type: string, format: uuid}
+        applied: {type: integer}
+        curriculumVersionId: {type: string, format: uuid}
+        materialsCreated: {type: integer}
+
+    # ---------------------------------------------------------------- materials
+    MaterialResponse:
+      description: A lesson or one of its parts (theory, exercise, reading text)
+      type: object
+      required: [id, documentVersionId, kind, title, ordinal, firstPage, lastPage, status]
+      properties:
+        id: {type: string, format: uuid}
+        documentVersionId: {type: string, format: uuid}
+        subjectId: {type: string, format: uuid}
+        grade: {type: integer}
+        parentMaterialId: {type: string, format: uuid}
+        kind: {$ref: '#/components/schemas/MaterialKind'}
+        title: {type: string}
+        label: {type: string}
+        ordinal: {type: integer}
+        firstPage: {type: integer}
+        lastPage: {type: integer}
+        summary: {type: string}
+        status: {$ref: '#/components/schemas/MaterialStatus'}
+    LessonSummaryResponse:
+      type: object
+      required: [lesson, childCount]
+      properties:
+        lesson: {$ref: '#/components/schemas/MaterialResponse'}
+        childCount: {type: integer}
+    MaterialWithTextResponse:
+      type: object
+      required: [material]
+      properties:
+        material: {$ref: '#/components/schemas/MaterialResponse'}
+        textContent: {type: string}
+    CompetencyRefResponse:
+      description: A competency a material is linked to
+      type: object
+      required: [id, code, statement, grade, nodePath]
+      properties:
+        id: {type: string, format: uuid}
+        code: {type: string}
+        statement: {type: string}
+        grade: {type: integer}
+        subjectCode: {type: string}
+        nodePath: {type: array, items: {type: string}}
+    MaterialDetailResponse:
+      type: object
+      required: [material, children, competencies]
+      properties:
+        material: {$ref: '#/components/schemas/MaterialResponse'}
+        textContent: {type: string}
+        children:
+          type: array
+          items: {$ref: '#/components/schemas/MaterialWithTextResponse'}
+        competencies:
+          type: array
+          items: {$ref: '#/components/schemas/CompetencyRefResponse'}
+
+    # ---------------------------------------------------------------- curriculum
+    SubjectResponse:
+      type: object
+      required: [id, code, nameUk]
+      properties:
+        id: {type: string, format: uuid}
+        code: {type: string}
+        nameUk: {type: string}
+    CurriculumVersionSummaryResponse:
+      type: object
+      required: [id, editionLabel, status, competencyCount]
+      properties:
+        id: {type: string, format: uuid}
+        editionLabel: {type: string}
+        status: {$ref: '#/components/schemas/CurriculumVersionStatus'}
+        sourceDocumentVersionId: {type: string, format: uuid}
+        activatedAt: {type: string, format: date-time}
+        competencyCount: {type: integer}
+    CurriculumResponse:
+      type: object
+      required: [id, name, kind, shared, versions]
+      properties:
+        id: {type: string, format: uuid}
+        name: {type: string}
+        kind: {$ref: '#/components/schemas/CurriculumKind'}
+        authors: {type: string}
+        issuer: {type: string}
+        shared: {type: boolean, description: Shared catalog entry; read-only for households}
+        versions:
+          type: array
+          items: {$ref: '#/components/schemas/CurriculumVersionSummaryResponse'}
+    CompetencyResponse:
+      description: An expected learning outcome with its source in the program document
+      type: object
+      required: [id, code, statement, grade, status, sourceDocumentVersionId, sourcePage, sourceQuote]
+      properties:
+        id: {type: string, format: uuid}
+        code: {type: string}
+        statement: {type: string}
+        grade: {type: integer}
+        status: {$ref: '#/components/schemas/CurriculumVersionStatus'}
+        sourceDocumentVersionId: {type: string, format: uuid}
+        sourcePage: {type: integer}
+        sourceQuote: {type: string}
+        createdFromProposalId: {type: string, format: uuid}
+    CurriculumNodeResponse:
+      description: Section, topic or subtopic with its children and competencies
+      type: object
+      required: [id, nodeType, title, ordinal, children, competencies]
+      properties:
+        id: {type: string, format: uuid}
+        parentId: {type: string, format: uuid}
+        nodeType: {$ref: '#/components/schemas/NodeType'}
+        title: {type: string}
+        ordinal: {type: integer}
+        children:
+          type: array
+          items: {$ref: '#/components/schemas/CurriculumNodeResponse'}
+        competencies:
+          type: array
+          items: {$ref: '#/components/schemas/CompetencyResponse'}
+    CurriculumSubjectTreeResponse:
+      type: object
+      required: [id, subjectId, subjectCode, subjectName, gradeFrom, gradeTo, nodes]
+      properties:
+        id: {type: string, format: uuid}
+        subjectId: {type: string, format: uuid}
+        subjectCode: {type: string}
+        subjectName: {type: string}
+        gradeFrom: {type: integer}
+        gradeTo: {type: integer}
+        nodes:
+          type: array
+          items: {$ref: '#/components/schemas/CurriculumNodeResponse'}
+    CompetencyDependencyResponse:
+      description: competencyId requires prerequisiteId
+      type: object
+      required: [id, competencyId, prerequisiteId, strength, origin]
+      properties:
+        id: {type: string, format: uuid}
+        competencyId: {type: string, format: uuid}
+        prerequisiteId: {type: string, format: uuid}
+        strength: {$ref: '#/components/schemas/DependencyStrength'}
+        origin: {$ref: '#/components/schemas/DependencyOrigin'}
+    CurriculumVersionResponse:
+      type: object
+      required: [id, curriculumId, curriculumName, editionLabel, status, version, editable, subjects, dependencies]
+      properties:
+        id: {type: string, format: uuid}
+        curriculumId: {type: string, format: uuid}
+        curriculumName: {type: string}
+        editionLabel: {type: string}
+        status: {$ref: '#/components/schemas/CurriculumVersionStatus'}
+        sourceDocumentVersionId: {type: string, format: uuid}
+        activatedAt: {type: string, format: date-time}
+        version: {type: integer}
+        editable: {type: boolean, description: "The household's own DRAFT version: its content can be edited"}
+        subjects:
+          type: array
+          items: {$ref: '#/components/schemas/CurriculumSubjectTreeResponse'}
+        dependencies:
+          type: array
+          items: {$ref: '#/components/schemas/CompetencyDependencyResponse'}
+    CreateCurriculumRequest:
+      type: object
+      required: [name, kind]
+      properties:
+        name: {type: string, minLength: 1, maxLength: 300}
+        kind: {$ref: '#/components/schemas/CurriculumKind'}
+        authors: {type: string, maxLength: 300}
+        issuer: {type: string, maxLength: 300}
+    CreateCurriculumVersionRequest:
+      type: object
+      required: [editionLabel]
+      properties:
+        editionLabel: {type: string, minLength: 1, maxLength: 200}
+        copyFromVersionId:
+          type: string
+          format: uuid
+          description: A version of the same curriculum whose content the new edition starts from
+    AddCurriculumSubjectRequest:
+      type: object
+      required: [subjectCode, gradeFrom, gradeTo]
+      properties:
+        subjectCode: {type: string, minLength: 1}
+        gradeFrom: {type: integer, minimum: 1, maximum: 12}
+        gradeTo: {type: integer, minimum: 1, maximum: 12}
+    AddCurriculumNodeRequest:
+      type: object
+      required: [curriculumSubjectId, nodeType, title]
+      properties:
+        curriculumSubjectId: {type: string, format: uuid}
+        parentId: {type: string, format: uuid}
+        nodeType: {$ref: '#/components/schemas/NodeType'}
+        title: {type: string, minLength: 1, maxLength: 500}
+    UpdateCurriculumNodeRequest:
+      description: Renames or reorders a node; absent fields stay as they are
+      type: object
+      properties:
+        title: {type: string, minLength: 1, maxLength: 500}
+        ordinal: {type: integer, minimum: 0}
+    MoveCurriculumNodeRequest:
+      type: object
+      required: [direction]
+      properties:
+        direction: {$ref: '#/components/schemas/MoveDirection'}
+    ActivateRequest:
+      type: object
+      required: [version]
+      properties:
+        version: {type: integer, description: The version (optimistic lock) the parent saw}
+    AddCompetencyRequest:
+      description: Adds a competency by hand; source page and quote stay required (CT1)
+      type: object
+      required: [statement, grade, sourceDocumentVersionId, sourcePage, sourceQuote]
+      properties:
+        code: {type: string, maxLength: 100, description: Generated when absent}
+        statement: {type: string, minLength: 1, maxLength: 4000}
+        grade: {type: integer, minimum: 1, maximum: 12}
+        sourceDocumentVersionId: {type: string, format: uuid}
+        sourcePage: {type: integer, minimum: 1}
+        sourceQuote: {type: string, minLength: 1, maxLength: 4000}
+    UpdateCompetencyRequest:
+      description: Partial update; absent fields stay as they are
+      type: object
+      properties:
+        code: {type: string, minLength: 1, maxLength: 100}
+        statement: {type: string, minLength: 1, maxLength: 4000}
+        grade: {type: integer, minimum: 1, maximum: 12}
+    AddDependencyRequest:
+      type: object
+      required: [prerequisiteId, strength]
+      properties:
+        prerequisiteId: {type: string, format: uuid}
+        strength: {$ref: '#/components/schemas/DependencyStrength'}
+
+    # ---------------------------------------------------------------- parent and admin
+    MeResponse:
+      type: object
+      required: [parentId, displayName, roles, householdId, timezone, onboardingComplete]
+      properties:
+        parentId: {type: string, format: uuid}
+        displayName: {type: string}
+        roles: {type: array, items: {type: string}}
+        householdId: {type: string, format: uuid}
+        timezone: {type: string}
+        onboardingComplete: {type: boolean}
+    DeadLetterResponse:
+      description: A message that failed after retries (admin view)
+      type: object
+      required: [id, status, body, receivedAt]
+      properties:
+        id: {type: string, format: uuid}
+        messageId: {type: string, format: uuid}
+        type: {type: string}
+        exchange: {type: string}
+        routingKey: {type: string}
+        queue: {type: string}
+        reason: {type: string}
+        body: {type: string}
+        status: {$ref: '#/components/schemas/DeadLetterStatus'}
+        receivedAt: {type: string, format: date-time}

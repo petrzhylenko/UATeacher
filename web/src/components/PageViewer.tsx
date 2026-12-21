@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { api, P } from '../api/client';
+import { call, client, P } from '../api/client';
 import type { PageText } from '../api/types';
 import { highlight } from './highlight';
 
@@ -20,7 +20,9 @@ export function PageViewer({ versionId, page, pageCount, quote, onPage }: Props)
 
   useEffect(() => {
     let alive = true;
-    api.get<PageText>(`${P}/document-versions/${versionId}/pages/${page}/text`).then(
+    call(
+      client.GET('/document-versions/{id}/pages/{n}/text', { params: { path: { id: versionId, n: page } } }),
+    ).then(
       (p) => alive && setText(p),
       () => alive && setText(undefined),
     );

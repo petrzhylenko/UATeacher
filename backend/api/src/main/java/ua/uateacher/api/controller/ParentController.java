@@ -1,21 +1,18 @@
 package ua.uateacher.api.controller;
 
 import lombok.RequiredArgsConstructor;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
-import ua.uateacher.common.dto.MeResponse;
+import ua.uateacher.contract.api.ParentApi;
+import ua.uateacher.contract.model.MeResponse;
 import ua.uateacher.service.ParentService;
 
 @RestController
-@RequestMapping("/api/parent")
 @RequiredArgsConstructor
-public class ParentController {
+public class ParentController implements ParentApi {
     private final ParentService parents;
 
-    /** ARCH-06 §4.2. */
-    @GetMapping("/me")
-    public MeResponse me() {
+    @Override
+    public MeResponse getMe() {
         return parents.me();
     }
 }

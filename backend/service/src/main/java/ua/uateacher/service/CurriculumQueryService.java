@@ -2,8 +2,8 @@ package ua.uateacher.service;
 
 import java.util.List;
 import java.util.UUID;
-import ua.uateacher.common.dto.CurriculumResponse;
-import ua.uateacher.common.dto.CurriculumVersionResponse;
+import ua.uateacher.contract.model.CurriculumResponse;
+import ua.uateacher.contract.model.CurriculumVersionResponse;
 
 /** Read side of the parent console's curriculum screens (S-03.1). */
 public interface CurriculumQueryService {

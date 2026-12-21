@@ -15,22 +15,27 @@ cd backend && ./gradlew :app:test -PrealDocs --tests '*RealDocumentsParsingTest'
 
 Local stack: `deploy/dev/README.md` (stores in Docker, `:app:bootRun --args='--spring.profiles.active=dev'`, `web: npm run dev`).
 
-## Backend layout (D-91…D-97)
+## Backend layout (D-91…D-99)
 
 Multi-module Gradle, package by layer; base package `ua.uateacher.<module>` (`app` is `ua.uateacher`):
 
 | Module | Holds |
 |---|---|
-| `common` | enums, value objects, DTO records, `ErrorCode`/`ExceptionUtils`, `RequestContext` (ScopedValue), utils |
+| `common` | enums, value objects, `ErrorCode`/`ExceptionUtils`, `RequestContext` (ScopedValue), utils |
+| `contract` | generated from `contracts/openapi/parent-api.yaml`: API DTO records (`contract.model`) and Spring API interfaces (`contract.api`) |
 | `persistence` | `jpa.entity`, `jpa.repository`, `jpa.converter` (Postgres, Flyway migrations per schema); `mongo.document`, `mongo.repository` |
 | `integration` | LLM providers (`ClaudeProvider`, `FakeLlmProvider`), PDF parsing, S3 |
 | `messaging` | RabbitMQ topology, outbox, producer classes |
 | `service` | interfaces in `service`, `XxxServiceImpl` in `service.impl`, validators in `service.validation`, MapStruct mappers |
-| `api` | thin REST controllers, `@RabbitListener` classes, MCP tools, filters, problem handler |
+| `api` | thin REST controllers implementing `contract.api` interfaces, `@RabbitListener` classes, MCP tools, filters, problem handler |
 | `app` | Spring Boot main, configuration, integration tests |
 
+API-first (D-99): change the parent API in `contracts/openapi/parent-api.yaml` first, then implement the regenerated
+interface (`./gradlew :contract:openApiGenerate`; web: `npm run gen:api`, git-ignored output). Never hand-write API
+DTOs, routes or web API types; every IT response is checked against the YAML (`OpenApiConformance`).
+
 Rules (also enforced by `ArchitectureTest`):
-- Controllers delegate to service interfaces; no logic, no repositories.
+- Controllers implement the generated `contract.api` interface and delegate to service interfaces; no logic, no repositories.
 - JPA: writable FK id column + read-only `@ManyToOne(fetch = LAZY) @JoinColumn(insertable = false, updatable = false)`; JPQL first, native SQL only for Postgres features.
 - Validation in validator classes; failures through `ExceptionUtils.throwIf/throwException(ErrorCode, ...)`.
 - `@Slf4j` everywhere: INFO state changes, DEBUG details, WARN/ERROR with the exception. Never log personal data or secrets.

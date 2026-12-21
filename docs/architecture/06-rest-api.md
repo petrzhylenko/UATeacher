@@ -3,6 +3,7 @@
 **Status:** Draft for review
 **Depends on:** [ARCH-01](01-domain-model.md), [ARCH-02](02-erd.md), [ARCH-04](04-technical-architecture.md) (connectors, D-24, D-30), [ARCH-05](05-security-privacy.md)
 **Next:** ARCH-07 Event Contracts
+**Machine-readable contract:** the parent API is defined in [`contracts/openapi/parent-api.yaml`](../../contracts/openapi/parent-api.yaml) (API-first, D-99); where this document and the YAML differ for the parent connector, the YAML is current.
 
 ---
 

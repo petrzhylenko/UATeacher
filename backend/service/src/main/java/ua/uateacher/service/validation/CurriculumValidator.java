@@ -36,8 +36,18 @@ public class CurriculumValidator {
 
     /** Only the household's own DRAFT versions can change (C3). */
     public void requireEditable(Curriculum curriculum, CurriculumVersion version) {
-        throwIf(Objects.isNull(curriculum.getHouseholdId()), ErrorCode.SHARED_CURRICULUM_READ_ONLY);
+        requireOwned(curriculum);
         throwIf(version.getStatus() != CurriculumVersionStatus.DRAFT, ErrorCode.CURRICULUM_VERSION_IMMUTABLE);
+    }
+
+    /** Same rule as {@link #requireEditable}, for the UI's {@code editable} flag. */
+    public boolean isEditable(Curriculum curriculum, CurriculumVersion version) {
+        return Objects.nonNull(curriculum.getHouseholdId()) && version.getStatus() == CurriculumVersionStatus.DRAFT;
+    }
+
+    /** Shared catalog curricula (no household) are read-only for every household. */
+    public void requireOwned(Curriculum curriculum) {
+        throwIf(Objects.isNull(curriculum.getHouseholdId()), ErrorCode.SHARED_CURRICULUM_READ_ONLY);
     }
 
     public void requireVersion(CurriculumVersion version, int expectedVersion) {

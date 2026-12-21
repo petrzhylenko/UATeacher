@@ -19,6 +19,6 @@ import org.springframework.test.context.ActiveProfiles;
 @SpringBootTest
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
-@Import({TestStores.class, FakeAiConfig.class})
+@Import({TestStores.class, FakeAiConfig.class, OpenApiConformance.class})
 @Tag("integration")
 public @interface IntegrationTest {}

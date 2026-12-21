@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 import org.springframework.util.StringUtils;
 import tools.jackson.databind.node.JsonNodeFactory;
@@ -29,6 +30,7 @@ import ua.uateacher.service.validation.CurriculumValidator;
 /** Loading with household checks, the DRAFT-only rule (C3) and inserts shared by the curriculum services. */
 @Component
 @RequiredArgsConstructor
+@Slf4j
 class CurriculumSupport {
     private final CurriculumRepository curricula;
     private final CurriculumVersionRepository versions;
@@ -94,6 +96,46 @@ class CurriculumSupport {
                                         : JsonNodeFactory.instance.objectNode().put("page", sourcePage))
                         .build())
                 .getId();
+    }
+
+    /**
+     * Sets the node's ordinal and rewrites the materialized path of the node and its subtree, which orders the
+     * tree (paths are {@code <parent path>.<ordinal as %04d>}).
+     */
+    void reposition(CurriculumNode node, int ordinal) {
+        rewrite(node, ordinal, subtree(node));
+    }
+
+    /** Swaps two siblings; both subtrees are collected before either path changes. */
+    void swap(CurriculumNode a, CurriculumNode b) {
+        List<CurriculumNode> subtreeA = subtree(a);
+        List<CurriculumNode> subtreeB = subtree(b);
+        int ordinalA = a.getOrdinal();
+        rewrite(a, b.getOrdinal(), subtreeA);
+        rewrite(b, ordinalA, subtreeB);
+    }
+
+    private List<CurriculumNode> subtree(CurriculumNode node) {
+        String prefix = node.getPath() + ".";
+        return nodes.findByCurriculumSubjectIdOrderByPath(node.getCurriculumSubjectId()).stream()
+                .filter(x -> x.getPath().startsWith(prefix))
+                .toList();
+    }
+
+    private void rewrite(CurriculumNode node, int ordinal, List<CurriculumNode> subtree) {
+        String oldPath = node.getPath();
+        String newPath = (Objects.isNull(node.getParentId())
+                        ? ""
+                        : nodes.findById(node.getParentId()).orElseThrow().getPath() + ".")
+                + "%04d".formatted(ordinal);
+        node.setOrdinal(ordinal);
+        node.setPath(newPath);
+        nodes.save(node);
+        for (CurriculumNode d : subtree) {
+            d.setPath(newPath + d.getPath().substring(oldPath.length()));
+            nodes.save(d);
+        }
+        log.debug("Node {} repositioned to {} ({} descendant(s))", node.getId(), newPath, subtree.size());
     }
 
     /** Inserts a DRAFT competency; its lineage starts with itself. */

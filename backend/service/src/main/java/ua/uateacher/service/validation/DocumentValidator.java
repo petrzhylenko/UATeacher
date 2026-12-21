@@ -13,7 +13,6 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 import org.springframework.util.StringUtils;
 import ua.uateacher.common.domain.DocType;
-import ua.uateacher.common.dto.DocumentUploadRequest;
 import ua.uateacher.common.exception.ErrorCode;
 import ua.uateacher.common.exception.FieldViolation;
 import ua.uateacher.common.util.TextUtils;
@@ -21,6 +20,7 @@ import ua.uateacher.integration.pdf.PdfParser;
 import ua.uateacher.persistence.jpa.entity.DocumentVersion;
 import ua.uateacher.persistence.jpa.repository.DocumentVersionRepository;
 import ua.uateacher.service.SubjectService;
+import ua.uateacher.service.model.DocumentUploadRequest;
 
 /** Checks of document uploads and document state (S-04.1). */
 @Component
@@ -36,7 +36,8 @@ public class DocumentValidator {
     public record ValidUpload(DocType type, String title, UUID subjectId, Integer gradeFrom, Integer gradeTo) {}
 
     public ValidUpload validateUpload(DocumentUploadRequest u) {
-        DocType type = ValidationUtils.parseEnum(DocType.class, u.docType(), "docType");
+        DocType type = u.docType();
+        throwIfInvalid(Objects.isNull(type), "docType", "REQUIRED");
         String title = Objects.requireNonNullElse(TextUtils.blankToNull(u.title()), "");
         throwIfInvalid(title.isEmpty(), "title", "REQUIRED");
         throwIfInvalid(title.length() > MAX_TITLE, "title", "TOO_LONG");

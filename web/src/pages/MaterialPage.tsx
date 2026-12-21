@@ -1,14 +1,16 @@
 import { useTranslation } from 'react-i18next';
 import { Link, useParams } from 'react-router';
-import { api, P } from '../api/client';
-import type { MaterialDetail } from '../api/types';
+import { call, client, P } from '../api/client';
 import { ErrorMessage } from '../components/ErrorMessage';
 import { useLoad } from '../components/useLoad';
 
 export function MaterialPage() {
   const { id = '' } = useParams();
   const { t } = useTranslation();
-  const { data, error } = useLoad(() => api.get<MaterialDetail>(`${P}/materials/${id}`), [id]);
+  const { data, error } = useLoad(
+    () => call(client.GET('/materials/{id}', { params: { path: { id } } })),
+    [id],
+  );
   if (!data) return <ErrorMessage error={error} />;
   const m = data.material;
   return (

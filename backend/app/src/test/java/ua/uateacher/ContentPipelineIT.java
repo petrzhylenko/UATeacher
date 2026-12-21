@@ -216,7 +216,7 @@ class ContentPipelineIT {
                         .uri("/api/parent/curriculum-versions/{id}/activate", curriculumVersionId)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"version\":" + cv.path("version").asInt() + "}"))
-                .hasStatusOk();
+                .hasStatus(HttpStatus.NO_CONTENT);
         assertThat(json(mvc.get().uri("/api/parent/curriculum-versions/{id}", curriculumVersionId))
                         .path("status")
                         .asString())
@@ -538,7 +538,7 @@ class ContentPipelineIT {
                         .uri("/api/parent/curriculum-versions/{id}/activate", versionId)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"version\":" + v + "}"))
-                .hasStatusOk();
+                .hasStatus(HttpStatus.NO_CONTENT);
         return UUID.fromString(competencyId);
     }
 

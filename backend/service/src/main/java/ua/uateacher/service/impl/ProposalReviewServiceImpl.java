@@ -15,8 +15,8 @@ import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.JsonNode;
 import ua.uateacher.common.domain.DocumentVersionStatus;
 import ua.uateacher.common.domain.ProposalStatus;
-import ua.uateacher.common.dto.ProposalResponse;
 import ua.uateacher.common.security.RequestContext;
+import ua.uateacher.contract.model.ProposalResponse;
 import ua.uateacher.persistence.jpa.entity.DocumentVersion;
 import ua.uateacher.persistence.jpa.entity.Proposal;
 import ua.uateacher.persistence.jpa.repository.DocumentVersionRepository;
@@ -27,12 +27,13 @@ import ua.uateacher.service.mapper.DocumentMapper;
 import ua.uateacher.service.model.DocumentVersionView;
 import ua.uateacher.service.validation.ProposalPayloadValidator;
 import ua.uateacher.service.validation.ReviewValidator;
-import ua.uateacher.service.validation.ValidationUtils;
 
 @Service
 @RequiredArgsConstructor
 @Slf4j
 public class ProposalReviewServiceImpl implements ProposalReviewService {
+    static final double DEFAULT_MIN_CONFIDENCE = 0.9;
+
     private final DocumentQueryService documents;
     private final DocumentVersionRepository versions;
     private final ProposalRepository proposals;
@@ -43,13 +44,10 @@ public class ProposalReviewServiceImpl implements ProposalReviewService {
 
     @Override
     @Transactional(readOnly = true)
-    public List<ProposalResponse> list(UUID versionId, String status, int page, int size) {
+    public List<ProposalResponse> list(UUID versionId, ProposalStatus status, int page, int size) {
         documents.view(versionId);
         return mapper.proposals(proposals.page(
-                RequestContext.householdId(),
-                versionId,
-                Objects.isNull(status) ? null : ValidationUtils.parseEnum(ProposalStatus.class, status, "status"),
-                PageRequest.of(Math.max(0, page), size)));
+                RequestContext.householdId(), versionId, status, PageRequest.of(Math.max(0, page), size)));
     }
 
     @Override
@@ -74,7 +72,8 @@ public class ProposalReviewServiceImpl implements ProposalReviewService {
 
     @Override
     @Transactional
-    public int bulkApprove(UUID versionId, double minConfidence) {
+    public int bulkApprove(UUID versionId, Double minConfidenceOrNull) {
+        double minConfidence = Objects.requireNonNullElse(minConfidenceOrNull, DEFAULT_MIN_CONFIDENCE);
         DocumentVersionView v = reviewValidator.requireReviewable(documents.view(versionId));
         int n = proposals.bulkApprove(
                 RequestContext.householdId(),
