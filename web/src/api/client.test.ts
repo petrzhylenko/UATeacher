@@ -1,4 +1,4 @@
-import { ApiError, call, client, formData } from './client';
+import { ApiError, call, client, formData, SESSION_LOST, studentClient } from './client';
 
 describe('API client', () => {
   afterEach(() => vi.unstubAllGlobals());
@@ -44,5 +44,37 @@ describe('API client', () => {
     const form = formData({ docType: 'TEXTBOOK', gradeFrom: 4, gradeTo: undefined, authors: '' });
     expect([...form.keys()]).toEqual(['docType', 'gradeFrom']);
     expect(form.get('gradeFrom')).toBe('4');
+  });
+
+  it('echoes the XSRF-TOKEN cookie on unsafe requests only', async () => {
+    document.cookie = 'XSRF-TOKEN=abc123';
+    const fetchMock = vi.fn().mockImplementation(() => Promise.resolve(new Response(null, { status: 204 })));
+    vi.stubGlobal('fetch', fetchMock);
+    await call(client.POST('/auth/logout'));
+    await call(studentClient.GET('/me'));
+    const [post, get] = fetchMock.mock.calls.map((c) => c[0] as Request);
+    expect(post!.headers.get('X-XSRF-TOKEN')).toBe('abc123');
+    expect(new URL(get!.url).pathname).toBe('/api/student/me');
+    expect(get!.headers.get('X-XSRF-TOKEN')).toBeNull();
+    document.cookie = 'XSRF-TOKEN=; max-age=0';
+  });
+
+  it('reports a lost session outside the login steps', async () => {
+    const lost = vi.fn();
+    window.addEventListener(SESSION_LOST, lost);
+    const unauthorized = () =>
+      Promise.resolve(
+        new Response(JSON.stringify({ status: 401, code: 'UNAUTHENTICATED' }), {
+          status: 401,
+          headers: { 'Content-Type': 'application/problem+json' },
+        }),
+      );
+    vi.stubGlobal('fetch', vi.fn().mockImplementation(unauthorized));
+    await call(client.GET('/me')).catch(() => undefined);
+    await call(client.POST('/auth/login', { body: { email: 'a@b.c', password: 'x' } })).catch(
+      () => undefined,
+    );
+    expect(lost).toHaveBeenCalledTimes(1);
+    window.removeEventListener(SESSION_LOST, lost);
   });
 });

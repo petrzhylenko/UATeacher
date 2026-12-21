@@ -242,7 +242,8 @@ class PlatformIT {
                 .bodyJson()
                 .extractingPath("$.code")
                 .isEqualTo("MALFORMED_REQUEST");
-        assertThat(mvc.get().uri("/api/student/today")).hasStatus(HttpStatus.FORBIDDEN);
+        // student paths do not exist on the parent connector (ARCH-06 §2)
+        assertThat(mvc.get().uri("/api/student/today")).hasStatus(HttpStatus.NOT_FOUND);
     }
 
     /** Constraints and enums of the OpenAPI contract are enforced on parameters (D-99). */

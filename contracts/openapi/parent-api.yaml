@@ -10,6 +10,7 @@ info:
 servers:
   - url: /api/parent
 tags:
+  - name: Auth
   - name: Documents
   - name: Review
   - name: Materials
@@ -19,6 +20,68 @@ tags:
   - name: Onboarding
 
 paths:
+  # ------------------------------------------------------------------ authentication (ARCH-06 §4.2, D-102)
+  /auth/login:
+    post:
+      tags: [Auth]
+      operationId: parentLogin
+      summary: Checks e-mail and password; the second factor (TOTP, or its setup at the first login) follows
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/ParentLoginRequest'}}}
+      responses:
+        '200':
+          description: Password accepted; continue with the returned challenge
+          content: {application/json: {schema: {$ref: '#/components/schemas/LoginChallengeResponse'}}}
+        default: {$ref: '#/components/responses/Problem'}
+  /auth/totp:
+    post:
+      tags: [Auth]
+      operationId: parentTotp
+      summary: Completes the login with the one-time code; starts the session
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/TotpCodeRequest'}}}
+      responses:
+        '200':
+          description: Logged in
+          content: {application/json: {schema: {$ref: '#/components/schemas/MeResponse'}}}
+        default: {$ref: '#/components/responses/Problem'}
+  /auth/totp-setup:
+    post:
+      tags: [Auth]
+      operationId: parentTotpSetup
+      summary: First login only; a new secret for the authenticator app (QR code)
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/LoginChallengeRequest'}}}
+      responses:
+        '200':
+          description: The secret to enter in the authenticator app
+          content: {application/json: {schema: {$ref: '#/components/schemas/TotpSetupResponse'}}}
+        default: {$ref: '#/components/responses/Problem'}
+  /auth/totp-setup/confirm:
+    post:
+      tags: [Auth]
+      operationId: parentTotpSetupConfirm
+      summary: Confirms the authenticator app with its first code; stores the secret and starts the session
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/TotpCodeRequest'}}}
+      responses:
+        '200':
+          description: Logged in
+          content: {application/json: {schema: {$ref: '#/components/schemas/MeResponse'}}}
+        default: {$ref: '#/components/responses/Problem'}
+  /auth/logout:
+    post:
+      tags: [Auth]
+      operationId: parentLogout
+      summary: Ends the session on the server
+      responses:
+        '204': {description: Logged out}
+        default: {$ref: '#/components/responses/Problem'}
+
   # ------------------------------------------------------------------ documents (S-04.1, S-04.6)
   /documents:
     get:
@@ -649,6 +712,37 @@ components:
         field: {type: string}
         code: {type: string}
         params: {type: object, additionalProperties: true}
+    # ---------------------------------------------------------------- authentication
+    ParentLoginRequest:
+      type: object
+      required: [email, password]
+      properties:
+        email: {type: string, maxLength: 254}
+        password: {type: string, maxLength: 200, writeOnly: true}
+    LoginChallengeResponse:
+      type: object
+      required: [challengeId, totpRequired, totpSetupRequired]
+      properties:
+        challengeId: {type: string, format: uuid}
+        totpRequired: {type: boolean}
+        totpSetupRequired: {type: boolean}
+    LoginChallengeRequest:
+      type: object
+      required: [challengeId]
+      properties:
+        challengeId: {type: string, format: uuid}
+    TotpCodeRequest:
+      type: object
+      required: [challengeId, code]
+      properties:
+        challengeId: {type: string, format: uuid}
+        code: {type: string, maxLength: 10}
+    TotpSetupResponse:
+      type: object
+      required: [secret, otpauthUri]
+      properties:
+        secret: {type: string, description: Base32 secret for manual entry}
+        otpauthUri: {type: string, description: 'otpauth:// URI shown as a QR code'}
     CreatedResponse:
       description: Id of a created resource
       type: object

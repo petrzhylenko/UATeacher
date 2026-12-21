@@ -10,18 +10,22 @@ import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 import org.springframework.web.servlet.mvc.WebContentInterceptor;
 
 /**
- * Web wiring of the generated contract (D-99): the API interfaces carry paths relative to the spec's server URL,
- * so every controller implementing one gets the {@value #BASE_PATH} prefix here; cache headers of the binary
+ * Web wiring of the generated contracts (D-99): the API interfaces carry paths relative to the spec's server URL,
+ * so a controller implementing a parent interface gets {@value #BASE_PATH}, a student one
+ * {@value #STUDENT_BASE_PATH}; cache headers of the binary
  * endpoints are set by path.
  */
 @Configuration(proxyBeanMethods = false)
 public class WebConfig implements WebMvcConfigurer {
     public static final String BASE_PATH = "/api/parent";
+    public static final String STUDENT_BASE_PATH = "/api/student";
     private static final String CONTRACT_PACKAGE = "ua.uateacher.contract.api";
+    private static final String STUDENT_CONTRACT_PACKAGE = "ua.uateacher.contract.student.api";
 
     @Override
     public void configurePathMatch(PathMatchConfigurer configurer) {
-        configurer.addPathPrefix(BASE_PATH, WebConfig::implementsContract);
+        configurer.addPathPrefix(BASE_PATH, type -> implementsContract(type, CONTRACT_PACKAGE));
+        configurer.addPathPrefix(STUDENT_BASE_PATH, type -> implementsContract(type, STUDENT_CONTRACT_PACKAGE));
     }
 
     @Override
@@ -34,7 +38,7 @@ public class WebConfig implements WebMvcConfigurer {
         registry.addInterceptor(cache).addPathPatterns(BASE_PATH + "/document-versions/**");
     }
 
-    static boolean implementsContract(Class<?> type) {
-        return Arrays.stream(type.getInterfaces()).anyMatch(i -> CONTRACT_PACKAGE.equals(i.getPackageName()));
+    static boolean implementsContract(Class<?> type, String contractPackage) {
+        return Arrays.stream(type.getInterfaces()).anyMatch(i -> contractPackage.equals(i.getPackageName()));
     }
 }

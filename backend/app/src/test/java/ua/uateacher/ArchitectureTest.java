@@ -51,9 +51,10 @@ class ArchitectureTest {
             .areAnnotatedWith(RestController.class)
             .should()
             .implement(com.tngtech.archunit.base.DescribedPredicate.describe(
-                    "a generated ua.uateacher.contract.api interface",
+                    "a generated contract API interface",
                     (com.tngtech.archunit.core.domain.JavaClass c) ->
-                            c.getPackageName().equals("ua.uateacher.contract.api")))
+                            c.getPackageName().equals("ua.uateacher.contract.api")
+                                    || c.getPackageName().equals("ua.uateacher.contract.student.api")))
             .andShould()
             .notBeAnnotatedWith(org.springframework.web.bind.annotation.RequestMapping.class);
 
@@ -64,7 +65,7 @@ class ArchitectureTest {
             .resideInAPackage("ua.uateacher.service..")
             .should()
             .dependOnClassesThat()
-            .resideInAPackage("ua.uateacher.contract.api..");
+            .resideInAnyPackage("ua.uateacher.contract.api..", "ua.uateacher.contract.student.api..");
 
     /** Controllers stay thin: no repositories, no entities in their signatures. */
     @ArchTest

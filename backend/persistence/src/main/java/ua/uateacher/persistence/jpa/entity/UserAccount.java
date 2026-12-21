@@ -39,6 +39,17 @@ public class UserAccount {
     private String status;
     private Instant lastLoginAt;
 
+    /** Failures since the last success or lockout; 5 → locked (ARCH-05 §5.1). */
+    private int failedLoginCount;
+
+    /** How many lockouts in a row: each one doubles the next lockout. */
+    private int lockoutLevel;
+
+    private Instant lockedUntil;
+
+    /** The last accepted TOTP time step, so a code cannot be used twice. */
+    private Long totpLastStep;
+
     @CreationTimestamp
     @Column(updatable = false)
     private Instant createdAt;

@@ -13,13 +13,19 @@ spring:
           initial-interval: 100ms
           multiplier: 1
 uat:
+  web:
+    parent-port: 80        # MockMvc requests arrive on port 80; student requests set 8080 themselves
+    student-port: 8080
   auth:
-    mode: DEV_STUB
+    mode: SESSION
+    totp-key: AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=   # test-only key
     dev:
       household-id: 0193f000-0000-7000-8000-000000000001
       parent-id: 0193f000-0000-7000-8000-000000000002
       household-name: "Тестова родина"
       parent-name: "Батьки (тест)"
+      parent-email: parent@test.local
+      parent-password: test-parent-password
   ai:
     provider: fake
   jobs:

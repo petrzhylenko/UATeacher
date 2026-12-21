@@ -1,0 +1,89 @@
+openapi: 3.0.3
+info:
+  title: UATeacher student app API
+  version: 0.1.0
+  description: |
+    REST API of the student app (ARCH-06 §5), served only on the student connector (127.0.0.1:8080). Source of
+    truth like the parent API (D-99). Errors are RFC 9457 problem details with a stable `code`.
+servers:
+  - url: /api/student
+tags:
+  - name: StudentAuth
+  - name: Student
+
+paths:
+  /auth/login:
+    post:
+      tags: [StudentAuth]
+      operationId: studentLogin
+      summary: Logs the student in with username and password; starts the session
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/StudentLoginRequest'}}}
+      responses:
+        '200':
+          description: Logged in
+          content: {application/json: {schema: {$ref: '#/components/schemas/StudentMeResponse'}}}
+        default: {$ref: '#/components/responses/Problem'}
+  /auth/logout:
+    post:
+      tags: [StudentAuth]
+      operationId: studentLogout
+      summary: Ends the session on the server
+      responses:
+        '204': {description: Logged out}
+        default: {$ref: '#/components/responses/Problem'}
+  /me:
+    get:
+      tags: [Student]
+      operationId: getStudentMe
+      summary: The signed-in student (ARCH-06 §4.1)
+      responses:
+        '200':
+          description: OK
+          content: {application/json: {schema: {$ref: '#/components/schemas/StudentMeResponse'}}}
+        default: {$ref: '#/components/responses/Problem'}
+
+components:
+  responses:
+    Problem:
+      description: Error (RFC 9457 problem details)
+      content: {application/problem+json: {schema: {$ref: '#/components/schemas/Problem'}}}
+
+  schemas:
+    Problem:
+      type: object
+      required: [status, code]
+      properties:
+        type: {type: string}
+        title: {type: string}
+        status: {type: integer}
+        detail: {type: string}
+        instance: {type: string}
+        code: {type: string}
+        correlationId: {type: string, format: uuid}
+        errors:
+          type: array
+          items: {$ref: '#/components/schemas/FieldViolation'}
+    FieldViolation:
+      type: object
+      required: [field, code]
+      properties:
+        field: {type: string}
+        code: {type: string}
+        params: {type: object, additionalProperties: true}
+    StudentLoginRequest:
+      type: object
+      required: [username, password]
+      properties:
+        username: {type: string, maxLength: 64}
+        password: {type: string, maxLength: 200, writeOnly: true}
+    StudentMeResponse:
+      type: object
+      required: [studentId, firstName, grade, timezone, locale]
+      properties:
+        studentId: {type: string, format: uuid}
+        firstName: {type: string}
+        grade: {type: integer}
+        timezone: {type: string}
+        locale: {type: string}

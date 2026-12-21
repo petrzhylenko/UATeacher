@@ -2,7 +2,6 @@ package ua.uateacher.common.exception;
 
 import static org.springframework.http.HttpStatus.BAD_REQUEST;
 import static org.springframework.http.HttpStatus.CONFLICT;
-import static org.springframework.http.HttpStatus.FORBIDDEN;
 import static org.springframework.http.HttpStatus.PRECONDITION_FAILED;
 import static org.springframework.http.HttpStatus.UNSUPPORTED_MEDIA_TYPE;
 
@@ -45,7 +44,7 @@ public enum ErrorCode {
     DEPENDENCY_EXISTS(CONFLICT, "This prerequisite is already linked"),
     DAG_CYCLE(CONFLICT, "The prerequisite would create a cycle"),
     CURRICULUM_VERSION_IMMUTABLE(CONFLICT, "Only DRAFT versions can be changed"),
-    SHARED_CURRICULUM_READ_ONLY(FORBIDDEN, "Shared catalog versions are read-only"),
+    SHARED_CURRICULUM_READ_ONLY(HttpStatus.FORBIDDEN, "Shared catalog versions are read-only"),
 
     // onboarding (ARCH-11 §6.3)
     ONBOARDING_NOT_AVAILABLE(HttpStatus.NOT_FOUND, "The household already has a student"),
@@ -53,6 +52,15 @@ public enum ErrorCode {
     ONBOARDING_STEPS_INVALID(CONFLICT, "Some onboarding steps are not valid"),
     USERNAME_TAKEN(CONFLICT, "The username is already taken"),
     PRECONDITION_REQUIRED(HttpStatus.PRECONDITION_REQUIRED, "If-Match with the current version is required"),
+
+    // authentication (ARCH-05 §5.1, ARCH-06 §4)
+    UNAUTHENTICATED(HttpStatus.UNAUTHORIZED, "Login required"),
+    INVALID_CREDENTIALS(HttpStatus.UNAUTHORIZED, "Wrong username or password"),
+    INVALID_TOTP(HttpStatus.UNAUTHORIZED, "Wrong or reused one-time code"),
+    LOGIN_CHALLENGE_EXPIRED(HttpStatus.UNAUTHORIZED, "The login step expired; start again"),
+    LOGIN_LOCKED(HttpStatus.TOO_MANY_REQUESTS, "Too many failed attempts; try again later"),
+    FORBIDDEN(HttpStatus.FORBIDDEN, "Not allowed"),
+    CSRF_INVALID(HttpStatus.FORBIDDEN, "Missing or invalid CSRF token"),
 
     // admin
     DEAD_LETTER_RESOLVED(CONFLICT, "Dead letter %s is already resolved");

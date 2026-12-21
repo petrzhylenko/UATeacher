@@ -1,9 +1,10 @@
-// API contract, generated at build time from contracts/openapi/parent-api.yaml (API-first, D-99):
-// DTO records (ua.uateacher.contract.model) and Spring API interfaces (ua.uateacher.contract.api) that the
-// controllers in :api implement. Nothing here is written by hand; enum schemas map onto ua.uateacher.common.domain.
+// API contracts, generated at build time (API-first, D-99): contracts/openapi/parent-api.yaml gives DTO records
+// (ua.uateacher.contract.model) and Spring API interfaces (ua.uateacher.contract.api); student-api.yaml gives
+// ua.uateacher.contract.student.model / .api. The controllers in :api implement the interfaces. Nothing here is written by hand; enum schemas map onto ua.uateacher.common.domain.
 apply(plugin = "org.openapi.generator")
 
 val spec = rootProject.file("../contracts/openapi/parent-api.yaml")
+val studentSpec = rootProject.file("../contracts/openapi/student-api.yaml")
 val generatedDir = layout.buildDirectory.dir("generated/openapi")
 
 val domainEnums = listOf(
@@ -23,12 +24,12 @@ dependencies {
     compileOnly("jakarta.annotation:jakarta.annotation-api")
 }
 
-tasks.named<org.openapitools.generator.gradle.plugin.tasks.GenerateTask>("openApiGenerate") {
+fun org.openapitools.generator.gradle.plugin.tasks.GenerateTask.contract(file: File, packageBase: String, out: String) {
     generatorName = "spring"
-    inputSpec = layout.projectDirectory.file(spec.absolutePath)
-    outputDir = generatedDir
-    apiPackage = "ua.uateacher.contract.api"
-    modelPackage = "ua.uateacher.contract.model"
+    inputSpec = layout.projectDirectory.file(file.absolutePath)
+    outputDir = generatedDir.map { it.dir(out) }
+    apiPackage = "$packageBase.api"
+    modelPackage = "$packageBase.model"
     globalProperties = mapOf("apis" to "", "models" to "", "supportingFiles" to "ApiUtil.java")
     schemaMappings = domainEnums.associateWith { "ua.uateacher.common.domain.$it" } +
         mapOf("JsonValue" to "tools.jackson.databind.JsonNode")
@@ -49,14 +50,23 @@ tasks.named<org.openapitools.generator.gradle.plugin.tasks.GenerateTask>("openAp
         "generateJsonIncludeAnnotations" to "false",
         "generateJsonSetterNullsAnnotations" to "false",
         "sourceFolder" to "src/main/java",
+        "invokerPackage" to packageBase,
     )
-    inputs.file(spec)
+    inputs.file(file)
+}
+
+tasks.named<org.openapitools.generator.gradle.plugin.tasks.GenerateTask>("openApiGenerate") {
+    contract(spec, "ua.uateacher.contract", "parent")
+}
+val openApiGenerateStudent by tasks.registering(org.openapitools.generator.gradle.plugin.tasks.GenerateTask::class) {
+    contract(studentSpec, "ua.uateacher.contract.student", "student")
 }
 
 extensions.configure<JavaPluginExtension> {
-    sourceSets["main"].java.srcDir(generatedDir.map { it.dir("src/main/java") })
+    sourceSets["main"].java.srcDir(generatedDir.map { it.dir("parent/src/main/java") })
+    sourceSets["main"].java.srcDir(generatedDir.map { it.dir("student/src/main/java") })
 }
-tasks.named("compileJava") { dependsOn("openApiGenerate") }
+tasks.named("compileJava") { dependsOn("openApiGenerate", openApiGenerateStudent) }
 
 dependencies {
     testImplementation("tools.jackson.dataformat:jackson-dataformat-yaml")

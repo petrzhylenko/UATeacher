@@ -13,6 +13,10 @@ public record Actor(ActorType type, String id) {
         return new Actor(ActorType.PARENT, parentId.toString());
     }
 
+    public static Actor student(UUID studentId) {
+        return new Actor(ActorType.STUDENT, studentId.toString());
+    }
+
     public static Actor system(String component) {
         return new Actor(ActorType.SYSTEM, component);
     }

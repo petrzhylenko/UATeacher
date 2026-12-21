@@ -18,6 +18,10 @@ describe('Ukrainian strings', () => {
       'ONBOARDING_STEPS_INVALID',
       'USERNAME_TAKEN',
       'PRECONDITION_REQUIRED',
+      'INVALID_CREDENTIALS',
+      'INVALID_TOTP',
+      'LOGIN_LOCKED',
+      'CSRF_INVALID',
       'INTERNAL_ERROR',
     ];
     for (const c of codes) expect(uk.errors).toHaveProperty(c);

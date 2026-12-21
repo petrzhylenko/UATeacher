@@ -1,7 +1,9 @@
 uat:
   auth:
-    mode: DEV_STUB
+    mode: SESSION        # real login; --uat.auth.mode=DEV_STUB skips it (every request acts as the dev parent)
     dev:
+      parent-email: ${UAT_DEV_PARENT_EMAIL:parent@uateacher.local}
+      parent-password: ${UAT_DEV_PARENT_PASSWORD:}
       household-id: 0193f000-0000-7000-8000-000000000001
       parent-id: 0193f000-0000-7000-8000-000000000002
       household-name: "Тестова родина"

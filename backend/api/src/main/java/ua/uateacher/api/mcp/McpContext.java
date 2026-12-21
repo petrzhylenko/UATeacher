@@ -12,8 +12,8 @@ import ua.uateacher.service.config.properties.AuthProperties;
 
 /**
  * Runs an MCP tool in a parent's request context. The MCP SDK may call tools off the HTTP request thread, where
- * the filter's scoped context is not bound; then only DEV_STUB may supply the configured dev parent (real parent
- * sessions arrive with S-02.x).
+ * the filter's scoped context is not bound; then only DEV_STUB may supply the configured dev parent (with real
+ * sessions such a call is refused until the session is propagated to the MCP thread).
  */
 @Component
 @RequiredArgsConstructor

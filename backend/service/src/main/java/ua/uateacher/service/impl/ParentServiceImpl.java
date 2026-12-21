@@ -17,8 +17,6 @@ import ua.uateacher.service.ParentService;
 @RequiredArgsConstructor
 @Transactional(readOnly = true)
 public class ParentServiceImpl implements ParentService {
-    private static final List<String> ROLES = List.of("PARENT", "ADMIN");
-
     private final ParentRepository parents;
     private final StudentRepository students;
 
@@ -31,7 +29,7 @@ public class ParentServiceImpl implements ParentService {
         return new MeResponse(
                 p.getId(),
                 p.getDisplayName(),
-                ROLES,
+                List.of(ctx.actor().type().name()),
                 p.getHouseholdId(),
                 p.getHousehold().getTimezone(),
                 students.existsByHouseholdId(ctx.householdId()));
