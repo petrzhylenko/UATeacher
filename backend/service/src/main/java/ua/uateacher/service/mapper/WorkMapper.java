@@ -31,12 +31,12 @@ public interface WorkMapper {
     @Mapping(target = "title", source = "t.titleUk")
     @Mapping(target = "subjectCode", source = "subjectCode")
     @Mapping(target = "itemCount", source = "itemCount")
-    TaskSummaryResponse summary(LearningTask t, String subjectCode, int itemCount);
+    TaskSummaryResponse summary(LearningTask t, String subjectCode, int itemCount, boolean overdue);
 
     @Mapping(target = "taskId", source = "t.id")
     @Mapping(target = "title", source = "t.titleUk")
     @Mapping(target = "itemCount", source = "itemCount")
-    TaskCardResponse card(LearningTask t, int itemCount);
+    TaskCardResponse card(LearningTask t, int itemCount, boolean overdue);
 
     @Mapping(target = "actorType", expression = "java(h.getActorType().name())")
     @Mapping(target = "reason", expression = "java(h.getReason().name())")
@@ -82,7 +82,8 @@ public interface WorkMapper {
                 strings(p.path("options")),
                 p.has("blanks") ? p.get("blanks").asInt() : null,
                 i.getSourceLabel(),
-                key);
+                key,
+                i.getVariantNo());
     }
 
     List<ParentTaskItemResponse> parentItems(List<TaskItem> i);

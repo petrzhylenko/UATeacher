@@ -16,6 +16,15 @@ public interface TaskGenerationService {
 
     List<TaskGenerationResponse> list(UUID studentId);
 
+    /** A remedial task for a task blocked after three failures (W3), on the given ACTIVE lesson of its subject. */
+    UUID requestRemedial(ua.uateacher.persistence.jpa.entity.LearningTask blocked, UUID lessonMaterialId);
+
+    /** A fresh variant of an Examiner task's items after a failure (W5); null when one is already being made. */
+    UUID requestVariant(ua.uateacher.persistence.jpa.entity.LearningTask task);
+
+    /** Whether a fresh variant of the task is queued or being generated. */
+    boolean variantPending(UUID taskId);
+
     /** The {@code work.task.generate} job; idempotent per message and per request. */
     void run(UUID messageId, UUID requestId);
 }

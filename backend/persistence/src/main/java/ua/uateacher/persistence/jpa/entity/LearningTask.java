@@ -109,6 +109,11 @@ public class LearningTask {
     @JdbcTypeCode(SqlTypes.ARRAY)
     private UUID[] modelInvocationIds;
 
+    /** W3: the competencies whose PROFICIENT level reopens a task blocked for REMEDIATION. */
+    @JdbcTypeCode(SqlTypes.ARRAY)
+    @Builder.Default
+    private UUID[] remediationCompetencyIds = new UUID[0];
+
     @CreationTimestamp
     @Column(updatable = false)
     private Instant createdAt;

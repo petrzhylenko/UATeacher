@@ -78,6 +78,7 @@ export function StudentBoard() {
                     {t('studentWork.items', { count: card.itemCount })} ·{' '}
                     {t('studentWork.minutes', { count: card.estimatedMinutes })}
                   </span>
+                  {card.overdue && <span className="badge overdue">{t('studentWork.overdue')}</span>}
                 </Link>
               ))}
             </section>

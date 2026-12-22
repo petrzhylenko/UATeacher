@@ -2,6 +2,8 @@ package ua.uateacher.service.impl;
 
 import static ua.uateacher.common.exception.ExceptionUtils.notFound;
 
+import java.time.Clock;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.EnumMap;
@@ -36,7 +38,9 @@ import ua.uateacher.persistence.jpa.repository.SubjectBoardRepository;
 import ua.uateacher.persistence.jpa.repository.TaskAttemptRepository;
 import ua.uateacher.persistence.jpa.repository.TaskItemRepository;
 import ua.uateacher.service.StudentWorkService;
+import ua.uateacher.service.TaskGenerationService;
 import ua.uateacher.service.mapper.WorkMapper;
+import ua.uateacher.service.support.TaskDeadlines;
 
 /**
  * The student sees board columns from TO_DO on: a BACKLOG task is not scheduled yet and its content may still
@@ -58,6 +62,8 @@ public class StudentWorkServiceImpl implements StudentWorkService {
     private final LearningTaskRepository tasks;
     private final TaskItemRepository items;
     private final LearningMaterialRepository materials;
+    private final TaskGenerationService generation;
+    private final Clock clock;
     private final TaskAttemptRepository attempts;
     private final WorkMapper mapper;
 
@@ -91,9 +97,10 @@ public class StudentWorkServiceImpl implements StudentWorkService {
     public List<TaskCardResponse> boardTasks(UUID boardId) {
         boards.findByIdAndStudentId(boardId, studentId()).orElseThrow(() -> notFound("Board"));
         List<LearningTask> list = tasks.findOnBoard(boardId, VISIBLE);
+        Instant now = clock.instant();
         Map<UUID, Integer> counts = TaskQueryServiceImpl.itemCounts(items, list);
         return list.stream()
-                .map(t -> mapper.card(t, counts.getOrDefault(t.getId(), 0)))
+                .map(t -> mapper.card(t, counts.getOrDefault(t.getId(), 0), TaskDeadlines.overdue(t, now)))
                 .toList();
     }
 
@@ -102,22 +109,25 @@ public class StudentWorkServiceImpl implements StudentWorkService {
         LearningTask t = tasks.findByIdAndStudentId(taskId, studentId())
                 .filter(x -> VISIBLE.contains(x.getStatus()))
                 .orElseThrow(() -> notFound("LearningTask"));
-        List<TaskItem> taskItems = items.findByTaskIdAndVariantNoOrderByOrdinal(t.getId(), 1);
+        TaskAttempt draft = t.getStatus() == TaskStatus.IN_PROGRESS
+                ? attempts.findByTaskIdAndStatus(t.getId(), AttemptStatus.DRAFT).orElse(null)
+                : null;
+        // the open attempt's variant, else the one the next attempt gets (W5)
+        int variantNo = java.util.Objects.nonNull(draft) ? draft.getVariantNo() : items.latestVariantNo(t.getId());
+        List<TaskItem> taskItems = items.findByTaskIdAndVariantNoOrderByOrdinal(t.getId(), variantNo);
         List<TaskMaterialRef> refs = materials.findAllById(t.getMaterialIds()).stream()
                 .sorted(Comparator.comparingInt(LearningMaterial::getOrdinal))
                 .map(m -> new TaskMaterialRef(m.getId(), m.getKind().name(), m.getTitle(), m.getLabel()))
                 .toList();
-        UUID currentAttempt = t.getStatus() == TaskStatus.IN_PROGRESS
-                ? attempts.findByTaskIdAndStatus(t.getId(), AttemptStatus.DRAFT)
-                        .map(TaskAttempt::getId)
-                        .orElse(null)
-                : null;
+        UUID currentAttempt = java.util.Objects.nonNull(draft) ? draft.getId() : null;
+        boolean variantPending = TaskStateMachine.allowed(t.getStatus(), TaskStatus.IN_PROGRESS, ActorType.STUDENT)
+                && AttemptServiceImpl.awaitsVariant(t, items, attempts, generation);
         List<StudentTaskResponse.AllowedActionsEnum> actions = new ArrayList<>();
-        if (TaskStateMachine.allowed(t.getStatus(), TaskStatus.IN_PROGRESS, ActorType.STUDENT))
+        if (TaskStateMachine.allowed(t.getStatus(), TaskStatus.IN_PROGRESS, ActorType.STUDENT) && !variantPending)
             actions.add(StudentTaskResponse.AllowedActionsEnum.START);
         if (java.util.Objects.nonNull(currentAttempt)) actions.add(StudentTaskResponse.AllowedActionsEnum.CONTINUE);
         return new StudentTaskResponse(
-                mapper.card(t, taskItems.size()),
+                mapper.card(t, taskItems.size(), TaskDeadlines.overdue(t, clock.instant())),
                 t.getBoardId(),
                 t.getBoard().getSubject().getNameUk(),
                 t.getDescriptionUk(),
@@ -126,7 +136,8 @@ public class StudentWorkServiceImpl implements StudentWorkService {
                 mapper.studentItems(taskItems),
                 refs,
                 currentAttempt,
-                actions);
+                actions,
+                variantPending);
     }
 
     private static UUID studentId() {

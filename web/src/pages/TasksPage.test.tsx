@@ -54,6 +54,7 @@ describe('TasksPage', () => {
         lessonMaterialId: 'l1',
         lessonTitle: 'Корінь слова',
         difficulty: 4,
+        mode: 'EXAMINER',
         errorCode: 'GENERATION_INVALID',
         createdAt: '2026-12-22T10:00:00Z',
       });
@@ -69,11 +70,12 @@ describe('TasksPage', () => {
       await screen.findByRole('option', { name: '§5 Корінь слова' }),
     );
     await userEvent.selectOptions(screen.getByLabelText('Складність'), '4');
+    await userEvent.selectOptions(screen.getByLabelText('Режим'), 'EXAMINER');
     await userEvent.click(screen.getByRole('button', { name: 'Створити завдання' }));
     await waitFor(() =>
       expect(post).toHaveBeenCalledWith('/students/{id}/task-generations', {
         params: { path: { id: 's1' } },
-        body: { enrollmentId: 'e1', lessonMaterialId: 'l1', difficulty: 4 },
+        body: { enrollmentId: 'e1', lessonMaterialId: 'l1', difficulty: 4, mode: 'EXAMINER' },
       }),
     );
     expect(await screen.findByText(/ШІ двічі склав некоректне завдання/)).toBeInTheDocument();

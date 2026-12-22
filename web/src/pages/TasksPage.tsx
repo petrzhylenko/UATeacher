@@ -46,6 +46,7 @@ function StudentTasks({ studentId, enrollments }: { studentId: string; enrollmen
   const enrollment = open.find((e) => e.enrollmentId === enrollmentId);
   const [lessonId, setLessonId] = useState('');
   const [difficulty, setDifficulty] = useState(3);
+  const [mode, setMode] = useState<'TRAINER' | 'EXAMINER'>('TRAINER');
 
   const lessons = useLoad(
     () =>
@@ -85,7 +86,7 @@ function StudentTasks({ studentId, enrollments }: { studentId: string; enrollmen
       call(
         client.POST('/students/{id}/task-generations', {
           ...path,
-          body: { enrollmentId, lessonMaterialId: lessonId, difficulty },
+          body: { enrollmentId, lessonMaterialId: lessonId, difficulty, mode },
         }),
       ),
     );
@@ -131,6 +132,13 @@ function StudentTasks({ studentId, enrollments }: { studentId: string; enrollmen
               ))}
             </select>
           </label>
+          <label>
+            {t('tasks.mode')}
+            <select value={mode} onChange={(e) => setMode(e.target.value as 'TRAINER' | 'EXAMINER')}>
+              <option value="TRAINER">{t('tasks.modes.TRAINER')}</option>
+              <option value="EXAMINER">{t('tasks.modes.EXAMINER')}</option>
+            </select>
+          </label>
           <button type="button" disabled={!lessonId || generate.busy} onClick={submit}>
             {t('tasks.generate')}
           </button>
@@ -146,6 +154,8 @@ function StudentTasks({ studentId, enrollments }: { studentId: string; enrollmen
             {requests.data.map((r) => (
               <li key={r.id} className={`request ${r.status.toLowerCase()}`}>
                 <span className="badge">{t(`tasks.generationStatus.${r.status}`)}</span> {r.lessonTitle}
+                {r.variantOfTaskId && <span className="muted"> — {t('tasks.kind.variant')}</span>}
+                {r.remedialForTaskId && <span className="muted"> — {t('tasks.kind.remedial')}</span>}
                 {(r.status === 'QUEUED' || r.status === 'RUNNING') && (
                   <span className="muted"> — {t('tasks.generating')}</span>
                 )}
@@ -176,6 +186,9 @@ function StudentTasks({ studentId, enrollments }: { studentId: string; enrollmen
             <li key={task.taskId}>
               <Link to={`/tasks/${task.taskId}`}>{task.title}</Link>{' '}
               <span className="badge">{t(`taskStatus.${task.status}`)}</span>{' '}
+              {task.mode === 'EXAMINER' && <span className="badge">{t('tasks.modes.EXAMINER')}</span>}{' '}
+              {task.origin === 'REMEDIAL' && <span className="badge">{t('tasks.kind.remedial')}</span>}{' '}
+              {task.overdue && <span className="badge overdue">{t('tasks.overdue')}</span>}{' '}
               <span className="muted">
                 {t('tasks.items', { count: task.itemCount })} ·{' '}
                 {t('tasks.minutes', { count: task.estimatedMinutes })}

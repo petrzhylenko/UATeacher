@@ -14,12 +14,14 @@ import ua.uateacher.persistence.jpa.entity.TaskCompetencyRef;
 import ua.uateacher.persistence.jpa.repository.LearningTaskRepository;
 import ua.uateacher.service.GatingService;
 import ua.uateacher.service.InboxService;
+import ua.uateacher.service.RemediationService;
 import ua.uateacher.service.TaskGatingService;
 import ua.uateacher.service.TaskTransitionService;
 
 /**
  * Consumer of {@code knowledge.mastery.changed} and {@code knowledge.gatingOverride.created}: BLOCKED → TO_DO for the
- * gated tasks whose prerequisites are now met (or overridden). Remediation blocks (W3) are left to planning.
+ * gated tasks whose prerequisites are now met (or overridden), and for the tasks blocked for remediation whose
+ * remediated competencies are now PROFICIENT (W3; {@code consecutiveFailures} resets on the way).
  */
 @Service
 @RequiredArgsConstructor
@@ -32,6 +34,7 @@ public class TaskGatingServiceImpl implements TaskGatingService {
     private final LearningTaskRepository tasks;
     private final TaskTransitionService transitions;
     private final GatingService gating;
+    private final RemediationService remediation;
 
     @Override
     @Transactional
@@ -52,6 +55,17 @@ public class TaskGatingServiceImpl implements TaskGatingService {
                         "Task {} still gated by {} prerequisite(s)",
                         task.getId(),
                         check.unmet().size());
+                continue;
+            }
+            transitions.transition(task, TaskStatus.TO_DO, ACTOR, TransitionReason.UNBLOCKED, null);
+            unblocked++;
+        }
+        for (LearningTask blocked : tasks.findBlocked(studentId, BlockedReason.REMEDIATION)) {
+            LearningTask task = tasks.findLockedById(blocked.getId()).orElseThrow();
+            if (task.getStatus() != TaskStatus.BLOCKED || task.getBlockedReason() != BlockedReason.REMEDIATION)
+                continue;
+            if (!remediation.remediated(task)) {
+                log.debug("Task {} still waits for remediation", task.getId());
                 continue;
             }
             transitions.transition(task, TaskStatus.TO_DO, ACTOR, TransitionReason.UNBLOCKED, null);

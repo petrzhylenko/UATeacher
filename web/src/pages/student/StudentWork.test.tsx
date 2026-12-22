@@ -52,6 +52,7 @@ const card = (
   difficulty: 2,
   estimatedMinutes: 10,
   itemCount: 4,
+  overdue: false,
 });
 
 describe('student work', () => {

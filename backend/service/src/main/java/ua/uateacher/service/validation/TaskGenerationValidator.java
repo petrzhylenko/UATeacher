@@ -12,6 +12,7 @@ import org.springframework.stereotype.Component;
 import ua.uateacher.common.domain.EnrollmentStatus;
 import ua.uateacher.common.domain.MaterialKind;
 import ua.uateacher.common.domain.MaterialStatus;
+import ua.uateacher.common.domain.TaskMode;
 import ua.uateacher.common.domain.TaskType;
 import ua.uateacher.common.exception.ErrorCode;
 import ua.uateacher.common.security.RequestContext;
@@ -64,6 +65,11 @@ public class TaskGenerationValidator {
                 "lessonMaterialId",
                 "OTHER_SUBJECT");
         return new TaskGenerationCommand(
-                student.getId(), e.getId(), lesson.getId(), TaskType.LESSON_EXERCISE, difficulty);
+                student.getId(),
+                e.getId(),
+                lesson.getId(),
+                TaskType.LESSON_EXERCISE,
+                difficulty,
+                Objects.requireNonNullElse(r.mode(), TaskMode.TRAINER));
     }
 }

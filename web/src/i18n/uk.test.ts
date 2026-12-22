@@ -10,6 +10,7 @@ describe('Ukrainian strings', () => {
       'STALE_VERSION',
       'PENDING_PROPOSALS',
       'INVALID_STATE',
+      'EXAM_VARIANT_PENDING',
       'VERSION_NOT_VALID',
       'CURRICULUM_VERSION_IMMUTABLE',
       'DAG_CYCLE',

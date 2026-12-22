@@ -604,3 +604,8 @@ a.button {
 .coverage tr.deviation td {
   background: #fff8ee;
 }
+
+.badge.overdue {
+  background: #fde2e1;
+  color: #8a1c14;
+}

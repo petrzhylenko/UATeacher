@@ -73,6 +73,7 @@ public enum ErrorCode {
 
     // admin
     DIAGNOSTIC_NOTHING_TO_ASSESS(CONFLICT, "The enrollment has no active competencies to assess"),
+    EXAM_VARIANT_PENDING(CONFLICT, "A new variant of this task is being prepared"),
     TELEGRAM_NOT_CONFIGURED(CONFLICT, "Telegram is not configured on this server"),
     DEAD_LETTER_RESOLVED(CONFLICT, "Dead letter %s is already resolved");
 

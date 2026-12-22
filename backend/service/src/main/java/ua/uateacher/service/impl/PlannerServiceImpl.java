@@ -42,6 +42,7 @@ import ua.uateacher.common.domain.PlanRunStatus;
 import ua.uateacher.common.domain.PlanTrigger;
 import ua.uateacher.common.domain.ScheduleItemStatus;
 import ua.uateacher.common.domain.ScheduleItemType;
+import ua.uateacher.common.domain.TaskMode;
 import ua.uateacher.common.domain.TaskOrigin;
 import ua.uateacher.common.domain.TaskStatus;
 import ua.uateacher.common.domain.TransitionReason;
@@ -489,7 +490,7 @@ public class PlannerServiceImpl implements PlannerService {
                 UUID requestId = generation.requestForPlanner(
                         studentId,
                         new TaskGenerationRequest(
-                                c.getEnrollmentId(), lesson.get().getId(), gap ? 2 : 3),
+                                c.getEnrollmentId(), lesson.get().getId(), gap ? 2 : 3, TaskMode.TRAINER),
                         gap ? TaskOrigin.REMEDIAL : TaskOrigin.PLANNER);
                 ObjectNode n = JSON.createObjectNode()
                         .put("competencyId", c.getCompetencyId().toString())

@@ -495,7 +495,7 @@ components:
         counts: {$ref: '#/components/schemas/BoardCounts'}
     TaskCardResponse:
       type: object
-      required: [taskId, title, taskType, mode, status, difficulty, estimatedMinutes, itemCount]
+      required: [taskId, title, taskType, mode, status, difficulty, estimatedMinutes, itemCount, overdue]
       properties:
         taskId: {type: string, format: uuid}
         title: {type: string}
@@ -506,6 +506,7 @@ components:
         estimatedMinutes: {type: integer}
         itemCount: {type: integer}
         deadline: {type: string, format: date-time}
+        overdue: {type: boolean, description: 'Deadline passed and the task is not done yet (W4)'}
     StudentTaskItem:
       description: What the student sees of an item; the answer key never leaves the server
       type: object
@@ -543,6 +544,7 @@ components:
           description: Commands the student may send now
           type: array
           items: {type: string, enum: [START, CONTINUE]}
+        variantPending: {type: boolean, description: 'A new variant of this Examiner task is being prepared; START comes back when it is ready (W5)'}
     ItemAnswer:
       description: 'The field of the item type is set: selectedOptions (SINGLE_CHOICE, MULTI_CHOICE), order (ORDERING), blanks (FILL_BLANK), number (NUMERIC), text (FREE_TEXT)'
       type: object

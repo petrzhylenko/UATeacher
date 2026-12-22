@@ -46,6 +46,12 @@ export function StudentTask() {
       <p className="muted">
         {task.subjectName} · {t('studentWork.difficulty', { level: card.difficulty })} ·{' '}
         {t('studentWork.minutes', { count: card.estimatedMinutes })}
+        {card.overdue && (
+          <>
+            {' '}
+            · <span className="badge overdue">{t('studentWork.overdue')}</span>
+          </>
+        )}
       </p>
       {task.description && <p>{task.description}</p>}
       <h3>{t('studentWork.instructions')}</h3>
@@ -70,6 +76,7 @@ export function StudentTask() {
       </ol>
       <div className="task-actions">
         <p className="muted">{t(`studentWork.statusHint.${card.status}`, { defaultValue: '' })}</p>
+        {task.variantPending && <p className="muted">{t('studentWork.variantPending')}</p>}
         {task.allowedActions.includes('START') && (
           <button type="button" onClick={() => void start()} disabled={starting}>
             {card.status === 'REWORK' ? t('studentWork.tryAgain') : t('studentWork.start')}

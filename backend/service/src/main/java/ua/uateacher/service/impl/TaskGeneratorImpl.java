@@ -49,11 +49,11 @@ public class TaskGeneratorImpl implements TaskGenerator {
     private final Clock clock;
 
     @Override
-    public Accepted generate(TaskContextPack pack, Collection<String> namesToHide) {
+    public Accepted generate(TaskContextPack pack, Collection<String> namesToHide, List<String> earlierItems) {
         List<UUID> invocations = new ArrayList<>();
         List<String> problems = List.of();
         for (int attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
-            LlmResult r = call(pack, namesToHide, problems);
+            LlmResult r = call(pack, namesToHide, earlierItems, problems);
             invocations.add(r.invocationId());
             GeneratedTaskOutput out;
             try {
@@ -85,7 +85,8 @@ public class TaskGeneratorImpl implements TaskGenerator {
         throw new GenerationFailedException("GENERATION_INVALID", "Generated task failed validation: " + problems);
     }
 
-    private LlmResult call(TaskContextPack pack, Collection<String> names, List<String> previousProblems) {
+    private LlmResult call(
+            TaskContextPack pack, Collection<String> names, List<String> earlierItems, List<String> previousProblems) {
         var b = LlmRequest.builder()
                 .purpose("GENERATE_TASK")
                 .promptName(PROMPT)
@@ -99,6 +100,14 @@ public class TaskGeneratorImpl implements TaskGenerator {
         b.part(ContentPart.text(material(pack.lesson(), "LESSON", names)));
         for (TaskContextPack.Material m : pack.children()) b.part(ContentPart.text(material(m, m.kind(), names)));
         String task = "Склади одне завдання до цього уроку.";
+        if (!earlierItems.isEmpty())
+            task += "\nЦе новий варіант контрольного завдання для повторної спроби: ті самі результати навчання і"
+                    + " така сама складність, але інші пункти. Не повторюй і не перефразовуй пункти попередніх варіантів:\n"
+                    + earlierItems.stream()
+                            .map(t -> "- "
+                                    + PromptGuard.untrusted(
+                                            "earlier_item", "", PromptGuard.minimize(t, names, ROLE_WORD)))
+                            .collect(java.util.stream.Collectors.joining("\n"));
         if (!previousProblems.isEmpty())
             task += "\nПопередній варіант відхилено перевіркою з такими зауваженнями: "
                     + String.join("; ", previousProblems)

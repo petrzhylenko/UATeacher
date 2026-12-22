@@ -10,6 +10,7 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.Function;
@@ -389,7 +390,7 @@ class LearningWorkIT {
     }
 
     @Test
-    void everyThirdConsecutiveFailureBlocksTheTask() throws Exception {
+    void everyThirdConsecutiveFailureBlocksTheTaskWithRemedialWorkUntilProficient() throws Exception {
         String taskId = generatedTask();
         for (int i = 1; i <= 3; i++) {
             submitNewAttempt(taskId, false);
@@ -403,6 +404,140 @@ class LearningWorkIT {
         assertThat(failures(taskId)).isEqualTo(3);
         assertThat(studentGet("/api/student/tasks/" + taskId).path("allowedActions"))
                 .isEmpty();
+
+        // W3: a remedial task is requested for the competency below PROFICIENT, linked to the blocked task
+        UUID blocked = UUID.fromString(taskId);
+        assertThat(jdbc.sql("select remediation_competency_ids from work.learning_task where id = :t")
+                        .param("t", blocked)
+                        .query((rs, n) -> List.of((UUID[]) rs.getArray(1).getArray()))
+                        .single())
+                .containsExactly(competency);
+        String remedialRequest = jdbc.sql(
+                        "select id::text from work.task_generation_request where remedial_for_task_id = :t and origin = 'REMEDIAL'")
+                .param("t", blocked)
+                .query(String.class)
+                .single();
+        JsonNode remedial = awaitFinished(remedialRequest);
+        assertThat(remedial.path("status").asString()).isEqualTo("SUCCEEDED");
+        assertThat(remedial.path("remedialForTaskId").asString()).isEqualTo(taskId);
+        assertThat(remedial.path("difficulty").asInt()).isEqualTo(2);
+        String remedialTask = remedial.path("taskId").asString();
+        JsonNode summary = get("/api/parent/tasks/" + remedialTask).path("task");
+        assertThat(summary.path("origin").asString()).isEqualTo("REMEDIAL");
+        assertThat(summary.path("remedialForTaskId").asString()).isEqualTo(taskId);
+
+        // the task reopens by itself once the competency is PROFICIENT, with the failure count reset
+        for (int i = 0; i < 12 && !Set.of("PROFICIENT", "MASTERED").contains(projectionLevel(competency)); i++) {
+            var e = evidenceEvent(UUID.randomUUID(), UUID.randomUUID(), null, 1.0, Instant.now(), competency);
+            asParent(() -> knowledge.onEvaluationCompleted(e));
+        }
+        assertThat(projectionLevel(competency)).isIn("PROFICIENT", "MASTERED");
+        awaitStatus(taskId, "TO_DO");
+        assertThat(failures(taskId)).isZero();
+        assertThat(get("/api/parent/tasks/" + taskId).path("history").findValues("reason").stream()
+                        .map(JsonNode::asString)
+                        .toList())
+                .endsWith("REMEDIATION_BLOCK", "UNBLOCKED");
+    }
+
+    @Test
+    void anExaminerTaskGetsAFreshVariantAfterEachFailure() throws Exception {
+        answerGeneration(r -> FakeLlmProvider.text(validTask("C1")));
+        String id = post(
+                        "/api/parent/students/" + student + "/task-generations",
+                        Map.of("enrollmentId", enrollment, "lessonMaterialId", lesson, "mode", "EXAMINER"),
+                        HttpStatus.ACCEPTED)
+                .path("id")
+                .asString();
+        JsonNode done = awaitFinished(id);
+        assertThat(done.path("mode").asString()).isEqualTo("EXAMINER");
+        String taskId = done.path("taskId").asString();
+        assertThat(get("/api/parent/tasks/" + taskId).at("/task/mode").asString())
+                .isEqualTo("EXAMINER");
+        List<String> firstItems = itemIds(taskId, 1);
+        String firstText = jdbc.sql(
+                        "select prompt->>'text' from work.task_item where task_id = :t and variant_no = 1 and ordinal = 1")
+                .param("t", UUID.fromString(taskId))
+                .query(String.class)
+                .single();
+
+        // the fresh variant is held back until the test releases it
+        var release = new java.util.concurrent.CountDownLatch(1);
+        answerGeneration(r -> {
+            try {
+                release.await(20, java.util.concurrent.TimeUnit.SECONDS);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+            return FakeLlmProvider.text(validTask("C1"));
+        });
+        generationCalls.clear();
+        submitNewAttempt(taskId, false);
+        awaitStatus(taskId, "REWORK");
+        await().atMost(Duration.ofSeconds(20)).until(() -> !generationCalls.isEmpty());
+        JsonNode waiting = studentGet("/api/student/tasks/" + taskId);
+        assertThat(waiting.path("variantPending").asBoolean()).isTrue();
+        assertThat(waiting.path("allowedActions")).isEmpty();
+        assertThat(code(studentPost("/api/student/tasks/" + taskId + "/start", null, HttpStatus.CONFLICT)))
+                .isEqualTo("EXAM_VARIANT_PENDING");
+        String prompt = FakeLlm.allText(generationCalls.getFirst());
+        assertThat(prompt).contains("новий варіант").contains(firstText);
+
+        release.countDown();
+        await().atMost(Duration.ofSeconds(20)).until(() -> itemIds(taskId, 2).size() == firstItems.size());
+        JsonNode ready = studentGet("/api/student/tasks/" + taskId);
+        assertThat(ready.path("variantPending").asBoolean()).isFalse();
+        assertThat(texts(ready.path("allowedActions"))).containsExactly("START");
+        JsonNode attempt = studentPost("/api/student/tasks/" + taskId + "/start", null, HttpStatus.OK);
+        assertThat(attempt.path("items").findValues("id").stream().map(JsonNode::asString))
+                .containsExactlyElementsOf(itemIds(taskId, 2))
+                .doesNotContainAnyElementsOf(firstItems);
+        assertThat(jdbc.sql("select variant_no from work.task_attempt where id = :a")
+                        .param(
+                                "a",
+                                UUID.fromString(attempt.at("/attempt/attemptId").asString()))
+                        .query(Integer.class)
+                        .single())
+                .isEqualTo(2);
+
+        // the parent sees every variant with its keys; the earlier one is kept unchanged (W5, W6)
+        JsonNode detail = get("/api/parent/tasks/" + taskId);
+        assertThat(detail.path("items").findValues("variantNo").stream().map(JsonNode::asInt))
+                .containsOnly(1, 2)
+                .hasSize(firstItems.size() * 2);
+        assertThat(detail.at("/task/itemCount").asInt()).isEqualTo(firstItems.size());
+        assertThatThrownBy(() -> jdbc.sql("update work.task_item set points = 9 where task_id = :t and variant_no = 2")
+                        .param("t", UUID.fromString(taskId))
+                        .update())
+                .hasMessageContaining("frozen");
+    }
+
+    @Test
+    void overdueIsDerivedFromTheDeadline() throws Exception {
+        String taskId = generatedTask();
+        awaitStatus(taskId, "TO_DO");
+        String board = get("/api/parent/tasks/" + taskId).at("/task/boardId").asString();
+        assertThat(studentGet("/api/student/boards/" + board + "/tasks").findValues("overdue").stream()
+                        .map(JsonNode::asBoolean))
+                .containsOnly(false);
+        jdbc.sql("update work.learning_task set deadline = now() - interval '1 hour' where id = :t")
+                .param("t", UUID.fromString(taskId))
+                .update();
+        assertThat(studentGet("/api/student/tasks/" + taskId)
+                        .at("/card/overdue")
+                        .asBoolean())
+                .isTrue();
+        assertThat(get("/api/parent/students/" + student + "/tasks").findValues("overdue").stream()
+                        .map(JsonNode::asBoolean))
+                .containsOnly(true);
+    }
+
+    private List<String> itemIds(String taskId, int variantNo) {
+        return jdbc.sql("select id::text from work.task_item where task_id = :t and variant_no = :v order by ordinal")
+                .param("t", UUID.fromString(taskId))
+                .param("v", variantNo)
+                .query(String.class)
+                .list();
     }
 
     // ------------------------------------------------------------------ grading (E-07)

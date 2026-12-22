@@ -21,6 +21,14 @@ public interface GatingService {
 
     Check check(UUID studentId, Collection<UUID> competencyIds);
 
+    /** The student's level of a competency, counting its EQUIVALENT lineage (progress carries over editions). */
+    MasteryLevel level(UUID studentId, UUID competencyId);
+
+    /** Whether the level meets gating and remediation (PROFICIENT or MASTERED). */
+    static boolean met(MasteryLevel level) {
+        return level == MasteryLevel.PROFICIENT || level == MasteryLevel.MASTERED;
+    }
+
     /** Publishes {@code knowledge.gap.detected} for each unmet prerequisite of a task that gating stopped. */
     void reportGaps(UUID studentId, List<Unmet> unmet);
 
