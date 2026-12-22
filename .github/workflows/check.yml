@@ -1,0 +1,44 @@
+# The quality gate on GitHub: the same ./check developers run locally (backend incl. Testcontainers ITs,
+# contracts, web). Runs only on pull requests into main (develop → main, release/* and hotfix/*); feature
+# work into develop is checked locally with ./check before pushing.
+name: check
+
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: check-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: ./check
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '25'
+
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+        with:
+          cache-read-only: ${{ github.event_name == 'pull_request' }}
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      # Testcontainers uses the runner's Docker; no secrets are needed (tests use the fake LLM provider).
+      - name: Run ./check
+        run: ./check
