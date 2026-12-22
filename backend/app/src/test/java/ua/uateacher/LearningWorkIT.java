@@ -2,6 +2,7 @@ package ua.uateacher;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.within;
 import static org.awaitility.Awaitility.await;
 
 import java.math.BigDecimal;
@@ -87,6 +88,9 @@ class LearningWorkIT {
     final List<LlmProvider.Request> evaluationCalls = new CopyOnWriteArrayList<>();
     volatile Function<LlmProvider.Request, LlmProvider.Response> generationResponder;
     volatile Function<LlmProvider.Request, LlmProvider.Response> evaluationResponder = r -> FakeLlmProvider.text("{}");
+    final List<LlmProvider.Request> hintCalls = new CopyOnWriteArrayList<>();
+    volatile Function<LlmProvider.Request, LlmProvider.Response> hintResponder =
+            r -> FakeLlmProvider.text("Подумай, яка частина слова спільна для всіх споріднених слів.");
     final List<LlmProvider.Request> diagnosticCalls = new CopyOnWriteArrayList<>();
     volatile Function<LlmProvider.Request, LlmProvider.Response> diagnosticResponder =
             r -> FakeLlmProvider.text(diagnosticItem());
@@ -512,6 +516,117 @@ class LearningWorkIT {
                 .hasMessageContaining("frozen");
     }
 
+    // ------------------------------------------------------------------ hints (T-08.4.2)
+
+    @Test
+    void trainerHintsAreGradedNeverRevealTheAnswerAndLowerIndependence() throws Exception {
+        String taskId = generatedTask();
+        awaitStatus(taskId, "TO_DO");
+        JsonNode attempt = studentPost("/api/student/tasks/" + taskId + "/start", null, HttpStatus.OK);
+        String attemptId = attempt.at("/attempt/attemptId").asString();
+        List<String> ids = attempt.path("items").findValues("id").stream()
+                .map(JsonNode::asString)
+                .toList();
+        assertThat(attempt.path("hintsAllowed").asBoolean()).isTrue();
+        assertThat(attempt.path("hints")).isEmpty();
+        String hintsUri = "/api/student/attempts/" + attemptId + "/hints";
+        studentPut(
+                "/api/student/attempts/" + attemptId + "/responses/" + ids.get(3),
+                Map.of("text", "Олеся думає, що корінь — це кінець слова"),
+                HttpStatus.OK);
+
+        // three levels for the open question, then no more
+        for (int level = 1; level <= 3; level++) {
+            JsonNode hint = studentPost(hintsUri, Map.of("itemId", ids.get(3)), HttpStatus.CREATED);
+            assertThat(hint.path("level").asInt()).isEqualTo(level);
+            assertThat(hint.path("itemId").asString()).isEqualTo(ids.get(3));
+            assertThat(hint.path("content").asString()).startsWith("Подумай");
+        }
+        assertThat(code(studentPost(hintsUri, Map.of("itemId", ids.get(3)), HttpStatus.CONFLICT)))
+                .isEqualTo("HINT_LIMIT_REACHED");
+        String prompt = FakeLlm.allText(hintCalls.getFirst());
+        assertThat(prompt)
+                .contains("Поясни, що таке корінь слова.", "корінь — це кінець слова", "рівня 1")
+                .doesNotContain("Дерево росте з кореня", "Олеся", "Коваль"); // no answer key, no name (D-65, X6)
+        assertThat(FakeLlm.allText(hintCalls.get(2))).contains("<earlier_hints", "рівня 3");
+
+        // a hint that names the correct option is asked for once more, then refused and not stored
+        hintCalls.clear();
+        hintResponder = r -> FakeLlmProvider.text("Правильна відповідь — «Лісник».");
+        assertThat(code(studentPost(hintsUri, Map.of("itemId", ids.get(0)), HttpStatus.SERVICE_UNAVAILABLE)))
+                .isEqualTo("HINT_UNAVAILABLE");
+        assertThat(hintCalls).hasSize(2);
+        JsonNode view = studentGet("/api/student/attempts/" + attemptId);
+        assertThat(view.path("hints").findValues("level").stream().map(JsonNode::asInt))
+                .containsExactly(1, 2, 3);
+        assertThat(jdbc.sql("select hints_used from work.task_attempt where id = :a")
+                        .param("a", UUID.fromString(attemptId))
+                        .query(Integer.class)
+                        .single())
+                .isEqualTo(3);
+
+        // the worked-step hint costs 0.75 of the open question's share of the points (D-112)
+        String base = "/api/student/attempts/" + attemptId + "/responses/";
+        studentPut(base + ids.get(3), Map.of("text", ""), HttpStatus.OK); // left open: graded by code only
+        studentPut(base + ids.get(0), Map.of("selectedOptions", List.of(1)), HttpStatus.OK);
+        studentPut(base + ids.get(1), Map.of("blanks", List.of("ліс")), HttpStatus.OK);
+        studentPut(base + ids.get(2), Map.of("number", 3), HttpStatus.OK);
+        studentPost("/api/student/attempts/" + attemptId + "/submit", null, HttpStatus.ACCEPTED);
+        assertThat(code(studentPost(hintsUri, Map.of("itemId", ids.get(0)), HttpStatus.CONFLICT)))
+                .isEqualTo("INVALID_STATE");
+        await().atMost(Duration.ofSeconds(30)).until(() -> evidenceCount() >= 1);
+        assertThat(jdbc.sql("select independence from knowledge.competency_evidence where student_id = :s")
+                        .param("s", student)
+                        .query(BigDecimal.class)
+                        .list())
+                .allSatisfy(i -> assertThat(i.doubleValue()).isCloseTo(1 - 0.75 * itemShare(taskId, 4), within(0.001)));
+        assertThat(get("/api/parent/tasks/" + taskId).at("/attempts/0/hints").findValues("level").stream()
+                        .map(JsonNode::asInt))
+                .containsExactly(1, 2, 3);
+    }
+
+    @Test
+    void examinerTasksRefuseHints() throws Exception {
+        answerGeneration(r -> FakeLlmProvider.text(validTask("C1")));
+        String id = post(
+                        "/api/parent/students/" + student + "/task-generations",
+                        Map.of("enrollmentId", enrollment, "lessonMaterialId", lesson, "mode", "EXAMINER"),
+                        HttpStatus.ACCEPTED)
+                .path("id")
+                .asString();
+        String taskId = awaitFinished(id).path("taskId").asString();
+        awaitStatus(taskId, "TO_DO");
+        JsonNode attempt = studentPost("/api/student/tasks/" + taskId + "/start", null, HttpStatus.OK);
+        String attemptId = attempt.at("/attempt/attemptId").asString();
+        String itemId = attempt.at("/items/0/id").asString();
+        assertThat(attempt.path("hintsAllowed").asBoolean()).isFalse();
+        assertThat(code(studentPost(
+                        "/api/student/attempts/" + attemptId + "/hints",
+                        Map.of("itemId", itemId),
+                        HttpStatus.CONFLICT)))
+                .isEqualTo("HINTS_NOT_ALLOWED");
+        assertThat(hintCalls).isEmpty();
+        assertThatThrownBy(() -> jdbc.sql(
+                                "insert into work.hint_event (id, attempt_id, task_item_id, hint_level, content_uk, requested_at)"
+                                        + " values (:id, :a, :i, 1, 'x', now())")
+                        .param("id", UUID.randomUUID())
+                        .param("a", UUID.fromString(attemptId))
+                        .param("i", UUID.fromString(itemId))
+                        .update())
+                .hasMessageContaining("A5");
+    }
+
+    /** The share of the task's points carried by the item with this ordinal. */
+    private double itemShare(String taskId, int ordinal) {
+        var row = jdbc.sql(
+                        "select sum(points) filter (where ordinal = :o) as item, sum(points) as total from work.task_item where task_id = :t and variant_no = 1")
+                .param("t", UUID.fromString(taskId))
+                .param("o", ordinal)
+                .query()
+                .singleRow();
+        return ((BigDecimal) row.get("item")).doubleValue() / ((BigDecimal) row.get("total")).doubleValue();
+    }
+
     @Test
     void overdueIsDerivedFromTheDeadline() throws Exception {
         String taskId = generatedTask();
@@ -705,7 +820,7 @@ class LearningWorkIT {
         assertThat(row.get("source_type")).isEqualTo("TASK_EVALUATION");
         assertThat(((BigDecimal) row.get("score")).doubleValue()).isEqualTo(0.75);
         assertThat(((BigDecimal) row.get("independence")).doubleValue()).isEqualTo(1.0);
-        assertThat(row.get("inputs_version")).isEqualTo("1");
+        assertThat(row.get("inputs_version")).isEqualTo("2");
         assertThat(row.get("status")).isEqualTo("ACTIVE");
 
         // one result: score 0.75 but confidence 1 − e^(−1/3) ≈ 0.28 → DEVELOPING, held back by confidence only
@@ -1530,6 +1645,10 @@ class LearningWorkIT {
                 evaluationCalls.add(r);
                 return evaluationResponder.apply(r);
             }
+            if (r.system().startsWith("You are the AI teacher in Trainer mode")) {
+                hintCalls.add(r);
+                return hintResponder.apply(r);
+            }
             if (r.system().startsWith("You write diagnostic questions")) {
                 diagnosticCalls.add(r);
                 return diagnosticResponder.apply(r);
@@ -1754,6 +1873,8 @@ class LearningWorkIT {
         jdbc.sql("alter table work.task_status_history disable trigger task_status_history_append_only")
                 .update();
         jdbc.sql("alter table work.task_item disable trigger task_item_frozen").update();
+        jdbc.sql("alter table work.hint_event disable trigger hint_event_checked")
+                .update();
         jdbc.sql("alter table planning.schedule_item disable trigger schedule_item_past_frozen")
                 .update();
         jdbc.sql("alter table work.attempt_item_response disable trigger attempt_item_response_draft_only")
@@ -1773,6 +1894,8 @@ class LearningWorkIT {
                     "delete from assessment.evaluation where household_id = :h",
                     "delete from assessment.diagnostic_item where session_id in (select id from assessment.diagnostic_session where household_id = :h)",
                     "delete from assessment.diagnostic_session where household_id = :h",
+                    "delete from work.hint_event where attempt_id in (select id from work.task_attempt where task_id in "
+                            + tasks + ")",
                     "delete from work.attempt_item_response where attempt_id in (select id from work.task_attempt where task_id in "
                             + tasks + ")",
                     "delete from work.task_attempt where task_id in " + tasks,
@@ -1806,6 +1929,8 @@ class LearningWorkIT {
             jdbc.sql("alter table work.task_status_history enable trigger task_status_history_append_only")
                     .update();
             jdbc.sql("alter table planning.schedule_item enable trigger schedule_item_past_frozen")
+                    .update();
+            jdbc.sql("alter table work.hint_event enable trigger hint_event_checked")
                     .update();
             jdbc.sql("alter table work.task_item enable trigger task_item_frozen")
                     .update();

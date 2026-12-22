@@ -10,8 +10,11 @@ import { ItemPrompt } from './StudentTask';
 type Item = StudentSchemas['StudentTaskItem'];
 type Answer = StudentSchemas['ItemAnswer'];
 type SaveState = 'saving' | 'saved' | 'error';
+type Hint = StudentSchemas['HintView'];
 
 const SAVE_DELAY_MS = 800;
+const MAX_HINT_LEVEL = 3;
+const MAX_HINTS_PER_ATTEMPT = 10;
 
 /** True if the answer has nothing in it (the server then clears the response). */
 export function isEmptyAnswer(a: Answer | undefined): boolean {
@@ -52,6 +55,9 @@ function AttemptForm({ data }: { data: StudentSchemas['AttemptResponse'] }) {
   const [submitError, setSubmitError] = useState<unknown>(null);
   const [confirming, setConfirming] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [hints, setHints] = useState<Hint[]>(data.hints);
+  const [hintBusy, setHintBusy] = useState<string>();
+  const [hintError, setHintError] = useState<{ itemId: string; error: unknown }>();
   const timers = useRef<Record<string, ReturnType<typeof setTimeout>>>({});
   const pending = useRef<Record<string, Answer>>({});
 
@@ -89,6 +95,29 @@ function AttemptForm({ data }: { data: StudentSchemas['AttemptResponse'] }) {
     timers.current[itemId] = setTimeout(() => void save(itemId).catch(() => undefined), SAVE_DELAY_MS);
   };
 
+  const askHint = async (itemId: string) => {
+    setHintBusy(itemId);
+    setHintError(undefined);
+    try {
+      clearTimeout(timers.current[itemId]);
+      await save(itemId); // the hint looks at the current answer
+      const hint = await call(
+        studentClient.POST('/attempts/{id}/hints', { params: { path: { id } }, body: { itemId } }),
+      );
+      setHints((h) => [...h, hint]);
+    } catch (e) {
+      setHintError({ itemId, error: e });
+    } finally {
+      setHintBusy(undefined);
+    }
+  };
+
+  const canAskHint = (itemId: string) =>
+    draft &&
+    data.hintsAllowed &&
+    hints.length < MAX_HINTS_PER_ATTEMPT &&
+    hints.filter((h) => h.itemId === itemId).length < MAX_HINT_LEVEL;
+
   const unanswered = data.items.filter((i) => isEmptyAnswer(answers[i.id])).length;
 
   const submit = async () => {
@@ -120,6 +149,7 @@ function AttemptForm({ data }: { data: StudentSchemas['AttemptResponse'] }) {
         {t(`attemptStatus.${data.attempt.status}`, { defaultValue: data.attempt.status })}
       </p>
       <p>{data.instructions}</p>
+      {draft && data.hintsAllowed && <p className="muted">{t('studentWork.hint.note')}</p>}
       {!draft && <EvaluationResult attemptId={id} items={data.items} />}
       <ol className="items">
         {data.items.map((item) => (
@@ -131,6 +161,28 @@ function AttemptForm({ data }: { data: StudentSchemas['AttemptResponse'] }) {
               disabled={!draft || submitting}
               onChange={(a) => change(item.id, a)}
             />
+            {hints
+              .filter((h) => h.itemId === item.id)
+              .map((h) => (
+                <p key={h.id} className="hint">
+                  <strong>{t('studentWork.hint.label', { level: h.level })}</strong> {h.content}
+                </p>
+              ))}
+            {canAskHint(item.id) && (
+              <button
+                type="button"
+                className="secondary"
+                onClick={() => void askHint(item.id)}
+                disabled={hintBusy !== undefined || submitting}
+              >
+                {hintBusy === item.id
+                  ? t('studentWork.hint.thinking')
+                  : hints.some((h) => h.itemId === item.id)
+                    ? t('studentWork.hint.more')
+                    : t('studentWork.hint.ask')}
+              </button>
+            )}
+            {hintError?.itemId === item.id && <ErrorMessage error={hintError.error} />}
             {saveState[item.id] && (
               <p className={`save-state ${saveState[item.id]}`} role="status">
                 {t(`studentWork.save.${saveState[item.id]}`)}

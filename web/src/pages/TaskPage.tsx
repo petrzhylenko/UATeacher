@@ -78,7 +78,16 @@ export function TaskPage() {
                 {data.items.map((item) => {
                   const r = a.responses.find((x) => x.itemId === item.id);
                   return (
-                    <li key={item.id}>{r ? formatAnswer(item, r.answer) : <em>{t('tasks.noAnswer')}</em>}</li>
+                    <li key={item.id}>
+                      {r ? formatAnswer(item, r.answer) : <em>{t('tasks.noAnswer')}</em>}
+                      {a.hints
+                        .filter((h) => h.itemId === item.id)
+                        .map((h) => (
+                          <p key={h.requestedAt} className="hint">
+                            <strong>{t('studentWork.hint.label', { level: h.level })}</strong> {h.content}
+                          </p>
+                        ))}
+                    </li>
                   );
                 })}
               </ol>

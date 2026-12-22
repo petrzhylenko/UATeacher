@@ -135,6 +135,20 @@ paths:
           description: Saved
           content: {application/json: {schema: {$ref: '#/components/schemas/ItemResponseView'}}}
         default: {$ref: '#/components/responses/Problem'}
+  /attempts/{id}/hints:
+    parameters: [{$ref: '#/components/parameters/Id'}]
+    post:
+      tags: [StudentWork]
+      operationId: requestHint
+      summary: 'A Trainer hint for one item of a DRAFT attempt: the next level for that item (1 nudge, 2 method, 3 worked step); refused on Examiner tasks (A5), at most 10 per attempt'
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/HintRequest'}}}
+      responses:
+        '201':
+          description: The hint
+          content: {application/json: {schema: {$ref: '#/components/schemas/HintView'}}}
+        default: {$ref: '#/components/responses/Problem'}
   /attempts/{id}/submit:
     parameters: [{$ref: '#/components/parameters/Id'}]
     post:
@@ -576,13 +590,29 @@ components:
         submittedAt: {type: string, format: date-time}
     AttemptResponse:
       type: object
-      required: [attempt, title, instructions, items, responses]
+      required: [attempt, title, instructions, items, responses, hints, hintsAllowed]
       properties:
         attempt: {$ref: '#/components/schemas/AttemptSummary'}
         title: {type: string}
         instructions: {type: string}
         items: {type: array, items: {$ref: '#/components/schemas/StudentTaskItem'}}
         responses: {type: array, items: {$ref: '#/components/schemas/ItemResponseView'}}
+        hints: {type: array, items: {$ref: '#/components/schemas/HintView'}}
+        hintsAllowed: {type: boolean, description: 'Whether hints may be asked now: a DRAFT attempt of a Trainer task with hints left'}
+    HintRequest:
+      type: object
+      required: [itemId]
+      properties:
+        itemId: {type: string, format: uuid}
+    HintView:
+      type: object
+      required: [id, itemId, level, content, requestedAt]
+      properties:
+        id: {type: string, format: uuid}
+        itemId: {type: string, format: uuid}
+        level: {type: integer, minimum: 1, maximum: 3}
+        content: {type: string}
+        requestedAt: {type: string, format: date-time}
     EvaluationStatus:
       type: string
       enum: [PENDING, COMPLETED, INCONCLUSIVE, FAILED_TECHNICAL, SUPERSEDED]

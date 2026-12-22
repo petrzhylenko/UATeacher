@@ -54,5 +54,13 @@
       "schema": null,
       "sha256": "11999512b2ae5faac8f5adf11e18d9dce6e4275370a26a48262c7f7d11f43f47"
     }
+  },
+  "item-hint": {
+    "v1": {
+      "agent": "TEACHER",
+      "purpose": "HINT",
+      "schema": null,
+      "sha256": "a709def8a1122b9b1a41d24860b75395b5c6b8ab12462e09d7375bdcba5b109a"
+    }
   }
 }

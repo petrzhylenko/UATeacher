@@ -18,11 +18,13 @@ import ua.uateacher.contract.model.ParentAttemptResponse;
 import ua.uateacher.contract.model.ParentTaskDetailResponse;
 import ua.uateacher.contract.model.TaskSummaryResponse;
 import ua.uateacher.persistence.jpa.entity.AttemptItemResponse;
+import ua.uateacher.persistence.jpa.entity.HintEvent;
 import ua.uateacher.persistence.jpa.entity.LearningTask;
 import ua.uateacher.persistence.jpa.entity.TaskAttempt;
 import ua.uateacher.persistence.jpa.entity.TaskCompetencyRef;
 import ua.uateacher.persistence.jpa.entity.TaskItem;
 import ua.uateacher.persistence.jpa.repository.AttemptItemResponseRepository;
+import ua.uateacher.persistence.jpa.repository.HintEventRepository;
 import ua.uateacher.persistence.jpa.repository.LearningTaskRepository;
 import ua.uateacher.persistence.jpa.repository.StudentRepository;
 import ua.uateacher.persistence.jpa.repository.TaskAttemptRepository;
@@ -44,6 +46,7 @@ public class TaskQueryServiceImpl implements TaskQueryService {
     private final LearningTaskRepository tasks;
     private final TaskItemRepository items;
     private final Clock clock;
+    private final HintEventRepository hints;
     private final TaskStatusHistoryRepository history;
     private final CompetencyQueryService competencies;
     private final TaskAttemptRepository attempts;
@@ -110,9 +113,18 @@ public class TaskQueryServiceImpl implements TaskQueryService {
                         .collect(Collectors.groupingBy(AttemptItemResponse::getAttemptId));
         var evaluated =
                 evaluations.forParent(list.stream().map(TaskAttempt::getId).toList());
+        Map<UUID, List<HintEvent>> hintsByAttempt =
+                hints
+                        .findByAttemptIdInOrderByRequestedAt(
+                                list.stream().map(TaskAttempt::getId).toList())
+                        .stream()
+                        .collect(Collectors.groupingBy(HintEvent::getAttemptId));
         return list.stream()
-                .map(a ->
-                        mapper.parentAttempt(a, byAttempt.getOrDefault(a.getId(), List.of()), evaluated.get(a.getId())))
+                .map(a -> mapper.parentAttempt(
+                        a,
+                        byAttempt.getOrDefault(a.getId(), List.of()),
+                        evaluated.get(a.getId()),
+                        hintsByAttempt.getOrDefault(a.getId(), List.of())))
                 .toList();
     }
 

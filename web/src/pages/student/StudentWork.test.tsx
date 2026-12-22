@@ -122,6 +122,8 @@ describe('student work', () => {
       instructions: 'Виконай завдання по черзі.',
       items,
       responses: [],
+      hints: [],
+      hintsAllowed: false,
     };
     vi.spyOn(studentClient, 'GET').mockImplementation(() => ok(attempt));
     const put = vi
@@ -149,5 +151,41 @@ describe('student work', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Все одно здати' }));
     expect(await screen.findByText('task page')).toBeInTheDocument();
     expect(post).toHaveBeenCalledWith('/attempts/{id}/submit', { params: { path: { id: 'a1' } } });
+  });
+
+  it('asks for a hint on one item and shows it under the question', async () => {
+    const attempt: StudentSchemas['AttemptResponse'] = {
+      attempt: summary('DRAFT'),
+      title: 'Корінь слова',
+      instructions: 'Виконай завдання по черзі.',
+      items,
+      responses: [],
+      hints: [],
+      hintsAllowed: true,
+    };
+    vi.spyOn(studentClient, 'GET').mockImplementation(() => ok(attempt));
+    const hint: StudentSchemas['HintView'] = {
+      id: 'h1',
+      itemId: items[0]!.id,
+      level: 1,
+      content: 'Подумай, яка частина слова спільна.',
+      requestedAt: '2026-12-22T10:00:00Z',
+    };
+    const post = vi.spyOn(studentClient, 'POST').mockImplementation(() => accepted(hint));
+    render(
+      <MemoryRouter initialEntries={['/student/attempts/a1']}>
+        <Routes>
+          <Route path="/student/attempts/:id" element={<StudentAttempt />} />
+        </Routes>
+      </MemoryRouter>,
+    );
+    expect(await screen.findByText(/Без підказок твій результат вартий більше/)).toBeInTheDocument();
+    fireEvent.click(screen.getAllByRole('button', { name: 'Підказка' })[0]!);
+    expect(await screen.findByText('Подумай, яка частина слова спільна.')).toBeInTheDocument();
+    expect(post).toHaveBeenCalledWith('/attempts/{id}/hints', {
+      params: { path: { id: 'a1' } },
+      body: { itemId: items[0]!.id },
+    });
+    expect(screen.getByRole('button', { name: 'Ще підказка' })).toBeInTheDocument();
   });
 });

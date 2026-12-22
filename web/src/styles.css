@@ -609,3 +609,9 @@ a.button {
   background: #fde2e1;
   color: #8a1c14;
 }
+
+.hint {
+  background: #fff8e1;
+  border-left: 3px solid #f2c94c;
+  padding: 0.4rem 0.6rem;
+}
