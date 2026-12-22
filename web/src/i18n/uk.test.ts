@@ -45,4 +45,29 @@ describe('Ukrainian strings', () => {
     ])
       expect(uk.tasks.generationError).toHaveProperty(c);
   });
+
+  it('have every literal key the screens use', () => {
+    const sources = import.meta.glob<string>(['../**/*.tsx', '!../**/*.test.tsx'], {
+      query: '?raw',
+      import: 'default',
+      eager: true,
+    });
+    const has = (key: string) => {
+      let node: unknown = uk;
+      for (const part of key.split('.')) {
+        if (typeof node !== 'object' || node === null || !(part in node)) return false;
+        node = (node as Record<string, unknown>)[part];
+      }
+      return true;
+    };
+    const missing: string[] = [];
+    for (const [file, text] of Object.entries(sources)) {
+      for (const m of text.matchAll(/\bt\(\s*'([a-zA-Z0-9_.]+)'/g)) {
+        const key = m[1] ?? '';
+        if (!has(key) && !has(`${key}_one`)) missing.push(`${file}: ${key}`);
+      }
+    }
+    expect(Object.keys(sources).length).toBeGreaterThan(10);
+    expect(missing).toEqual([]);
+  });
 });

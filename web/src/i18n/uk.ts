@@ -11,6 +11,7 @@ export const uk = {
     materials: 'Матеріали',
     tasks: 'Завдання',
     knowledge: 'Карта знань',
+    plan: 'План',
     channel: 'Telegram',
   },
   common: {
