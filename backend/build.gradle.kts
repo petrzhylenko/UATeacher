@@ -15,7 +15,7 @@ val awsSdkVersion = "2.61.4"
 
 subprojects {
     group = "ua.uateacher"
-    version = "0.1.0-SNAPSHOT"
+    version = "0.1.0"
 
     apply(plugin = "java-library")
     apply(plugin = "io.spring.dependency-management")
