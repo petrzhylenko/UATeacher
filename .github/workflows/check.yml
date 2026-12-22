@@ -1,13 +1,11 @@
 # The quality gate on GitHub: the same ./check developers run locally (backend incl. Testcontainers ITs,
-# contracts, web). Required for pull requests into develop and main.
+# contracts, web). Runs only on pull requests into main (develop → main, release/* and hotfix/*); feature
+# work into develop is checked locally with ./check before pushing.
 name: check
 
 on:
   pull_request:
-    branches: [develop, main]
-  push:
-    branches: [develop, main]
-  workflow_dispatch:
+    branches: [main]
 
 permissions:
   contents: read
