@@ -9,6 +9,9 @@ import ua.uateacher.contract.model.TaskGenerationResponse;
 public interface TaskGenerationService {
     TaskGenerationResponse request(UUID studentId, TaskGenerationRequest request);
 
+    /** A request made by the planner for a gap or a review (P8); validated like the parent's, not audited as theirs. */
+    UUID requestForPlanner(UUID studentId, TaskGenerationRequest request, ua.uateacher.common.domain.TaskOrigin origin);
+
     TaskGenerationResponse get(UUID id);
 
     List<TaskGenerationResponse> list(UUID studentId);

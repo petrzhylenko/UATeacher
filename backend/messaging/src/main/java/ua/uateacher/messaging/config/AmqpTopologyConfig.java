@@ -90,4 +90,21 @@ public class AmqpTopologyConfig {
                         .to(new TopicExchange(Topology.EVENTS, true, false))
                         .with(MessageTypes.EVALUATION_COMPLETED));
     }
+
+    @Bean
+    Declarables planningQueues() {
+        Queue triggers = QueueBuilder.durable(Topology.PLANNING_TRIGGER_QUEUE)
+                .quorum()
+                .singleActiveConsumer()
+                .deadLetterExchange(Topology.DLX)
+                .build();
+        TopicExchange events = new TopicExchange(Topology.EVENTS, true, false);
+        return new Declarables(
+                triggers,
+                BindingBuilder.bind(triggers).to(events).with(MessageTypes.MASTERY_CHANGED),
+                BindingBuilder.bind(triggers).to(events).with(MessageTypes.GAP_DETECTED),
+                BindingBuilder.bind(triggers).to(events).with(MessageTypes.COMPETENCY_DECAYING),
+                BindingBuilder.bind(triggers).to(events).with(MessageTypes.TASK_CREATED),
+                BindingBuilder.bind(triggers).to(events).with(MessageTypes.TASK_STATUS_CHANGED));
+    }
 }

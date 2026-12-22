@@ -28,4 +28,6 @@ public class Topology {
     public static final String KNOWLEDGE_EVALUATION_QUEUE = "knowledge.evaluation-completed";
     /** Work's queue for re-checking gated tasks on mastery changes and overrides (ARCH-01 §5.3). */
     public static final String WORK_GATING_QUEUE = "work.gating-recheck";
+    /** Planning's trigger queue (mastery, gaps, decay, task changes); single active consumer (ARCH-07). */
+    public static final String PLANNING_TRIGGER_QUEUE = "planning.triggers";
 }
