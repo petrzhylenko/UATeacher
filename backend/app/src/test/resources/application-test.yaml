@@ -30,6 +30,9 @@ uat:
       parent-password: test-parent-password
   ai:
     provider: fake
+  telegram:
+    mode: fake             # never the real Bot API from tests
+    poll-timeout-seconds: 1
   jobs:
     scheduling: false
   content:

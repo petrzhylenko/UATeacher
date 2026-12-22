@@ -113,6 +113,9 @@ uat:
         LIGHT: claude-sonnet-5-5
       fallbacks: true
       timeout: 10m
+  telegram:
+    mode: ${UAT_TELEGRAM_MODE:off}       # bot (Bot API, token from the environment only) | fake | off
+    token: ${TELEGRAM_BOT_TOKEN:}
   content:
     max-pages: 400
     render-dpi: 150

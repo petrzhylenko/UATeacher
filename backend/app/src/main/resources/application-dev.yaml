@@ -8,6 +8,10 @@ uat:
       parent-id: 0193f000-0000-7000-8000-000000000002
       household-name: "Тестова родина"
       parent-name: "Батьки (dev)"
+  telegram:
+    mode: ${UAT_TELEGRAM_MODE:bot}       # off without a bot; the token comes from TELEGRAM_BOT_TOKEN (git-ignored .env)
+    token: ${TELEGRAM_BOT_TOKEN:}
+    bot-username: ${TELEGRAM_BOT_USERNAME:}
 logging:
   level:
     ua.uateacher: DEBUG

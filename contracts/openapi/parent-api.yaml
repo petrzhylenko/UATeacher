@@ -10,6 +10,7 @@ info:
 servers:
   - url: /api/parent
 tags:
+  - name: ParentChannel
   - name: Diagnostics
   - name: Planning
   - name: Knowledge
@@ -890,6 +891,76 @@ paths:
         '201':
           description: Started
           content: {application/json: {schema: {$ref: '#/components/schemas/DiagnosticSessionResponse'}}}
+        default: {$ref: '#/components/responses/Problem'}
+  /telegram/pairing-codes:
+    post:
+      tags: [ParentChannel]
+      operationId: createTelegramPairingCode
+      summary: A one-time code (15 minutes) the parent sends to the bot to bind their Telegram chat (S-18.1); replaces the parent's unused code
+      responses:
+        '201':
+          description: Created
+          content: {application/json: {schema: {$ref: '#/components/schemas/PairingCodeResponse'}}}
+        default: {$ref: '#/components/responses/Problem'}
+  /channel-bindings:
+    get:
+      tags: [ParentChannel]
+      operationId: listChannelBindings
+      summary: The household's verified bindings and the caller's pending code
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {type: array, items: {$ref: '#/components/schemas/ChannelBindingResponse'}}
+        default: {$ref: '#/components/responses/Problem'}
+  /channel-bindings/{id}:
+    parameters: [{$ref: '#/components/parameters/Id'}]
+    delete:
+      tags: [ParentChannel]
+      operationId: revokeChannelBinding
+      summary: Unbind a chat; nothing is sent to it any more (audited)
+      responses:
+        '204': {description: Revoked}
+        default: {$ref: '#/components/responses/Problem'}
+  /notifications:
+    get:
+      tags: [ParentChannel]
+      operationId: listNotifications
+      summary: The household's notifications, newest first
+      parameters:
+        - {name: limit, in: query, required: false, schema: {type: integer, minimum: 1, maximum: 200, default: 50}}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {type: array, items: {$ref: '#/components/schemas/NotificationResponse'}}
+        default: {$ref: '#/components/responses/Problem'}
+  /reports:
+    get:
+      tags: [ParentChannel]
+      operationId: listReports
+      summary: The household's reports, newest first
+      parameters:
+        - {name: limit, in: query, required: false, schema: {type: integer, minimum: 1, maximum: 200, default: 30}}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {type: array, items: {$ref: '#/components/schemas/ReportSummaryResponse'}}
+        default: {$ref: '#/components/responses/Problem'}
+  /reports/{id}:
+    parameters: [{$ref: '#/components/parameters/Id'}]
+    get:
+      tags: [ParentChannel]
+      operationId: getReport
+      summary: One report with its facts, the optional narrative and the text as sent
+      responses:
+        '200':
+          description: OK
+          content: {application/json: {schema: {$ref: '#/components/schemas/ReportResponse'}}}
         default: {$ref: '#/components/responses/Problem'}
 components:
   parameters:
@@ -2068,3 +2139,107 @@ components:
         items: {type: array, items: {$ref: '#/components/schemas/ItemScoreResponse'}}
         errors: {type: array, items: {$ref: '#/components/schemas/EvaluationErrorResponse'}}
         retryable: {type: boolean, description: The parent may ask to check the attempt again}
+    BindingStatus: {type: string, enum: [PENDING, VERIFIED, REVOKED]}
+    NotificationStatus: {type: string, enum: [PENDING, SENT, FAILED, CANCELLED]}
+    NotificationType: {type: string, enum: [CONTENT_REVIEW_WAITING, EVALUATION_INCONCLUSIVE, TASK_BLOCKED, DAILY_REPORT, CHANNEL_BOUND]}
+    ReportType: {type: string, enum: [DAILY, WEEKLY, ON_DEMAND, DETAILED_EMAIL]}
+    ReportStatus: {type: string, enum: [GENERATING, READY, SENT, FAILED]}
+    PairingCodeResponse:
+      type: object
+      required: [bindingId, code, expiresAt]
+      properties:
+        bindingId: {type: string, format: uuid}
+        code: {type: string, description: Shown once; only its hash is stored}
+        expiresAt: {type: string, format: date-time}
+        botUsername: {type: string, description: 'The bot to message, when configured'}
+    ChannelBindingResponse:
+      type: object
+      required: [bindingId, parentName, channel, status, createdAt, mine]
+      properties:
+        bindingId: {type: string, format: uuid}
+        parentName: {type: string}
+        channel: {type: string, enum: [TELEGRAM]}
+        status: {$ref: '#/components/schemas/BindingStatus'}
+        createdAt: {type: string, format: date-time}
+        verifiedAt: {type: string, format: date-time}
+        expiresAt: {type: string, format: date-time, description: Pending codes only}
+        mine: {type: boolean, description: The binding belongs to the caller}
+    NotificationResponse:
+      type: object
+      required: [notificationId, type, status, parentName, body, attempts, createdAt]
+      properties:
+        notificationId: {type: string, format: uuid}
+        type: {$ref: '#/components/schemas/NotificationType'}
+        status: {$ref: '#/components/schemas/NotificationStatus'}
+        parentName: {type: string}
+        body: {type: string}
+        attempts: {type: integer}
+        createdAt: {type: string, format: date-time}
+        sentAt: {type: string, format: date-time}
+        lastError: {type: string}
+    ReportSummaryResponse:
+      type: object
+      required: [reportId, studentId, studentName, reportType, periodFrom, periodTo, status, createdAt]
+      properties:
+        reportId: {type: string, format: uuid}
+        studentId: {type: string, format: uuid}
+        studentName: {type: string, description: First name only (OQ-27)}
+        reportType: {$ref: '#/components/schemas/ReportType'}
+        periodFrom: {type: string, format: date-time}
+        periodTo: {type: string, format: date-time}
+        status: {$ref: '#/components/schemas/ReportStatus'}
+        createdAt: {type: string, format: date-time}
+    ReportResponse:
+      type: object
+      required: [summary, facts, text]
+      properties:
+        summary: {$ref: '#/components/schemas/ReportSummaryResponse'}
+        facts: {$ref: '#/components/schemas/DailyReportFacts'}
+        narrative: {type: string, description: 'Optional AI text over the facts; absent when the AI was unavailable'}
+        text: {type: string, description: The message as sent to Telegram}
+    DailyReportFacts:
+      type: object
+      description: 'Computed from Postgres: the truth of the report (S-18.2)'
+      required: [date, learningMinutes, attemptsSubmitted, tasksDone, grades, newGaps, overdueTasks, coverageBehind, overridesGranted]
+      properties:
+        date: {type: string, format: date}
+        learningMinutes: {type: integer, description: 'Time on submitted attempts, at most 90 minutes each'}
+        attemptsSubmitted: {type: integer}
+        tasksDone: {type: integer}
+        grades:
+          type: array
+          items:
+            type: object
+            required: [subjectName, taskTitle, grade12, outcome]
+            properties:
+              subjectName: {type: string}
+              taskTitle: {type: string}
+              grade12: {type: integer}
+              outcome: {type: string}
+        newGaps:
+          type: array
+          items:
+            type: object
+            required: [code, statement]
+            properties:
+              code: {type: string}
+              statement: {type: string}
+        overdueTasks: {type: integer}
+        coverageBehind:
+          type: array
+          items:
+            type: object
+            required: [subjectName, coveragePercent, yearPercent]
+            properties:
+              subjectName: {type: string}
+              coveragePercent: {type: integer}
+              yearPercent: {type: integer}
+        overridesGranted:
+          type: array
+          items:
+            type: object
+            required: [code, statement]
+            properties:
+              code: {type: string}
+              statement: {type: string}
+        auditChainHead: {type: string, description: 'Hash of the newest audit entry: an outside anchor for the chain (D-31)'}

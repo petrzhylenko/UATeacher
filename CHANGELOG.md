@@ -19,3 +19,5 @@ tagged `vX.Y.Z` on `main`.
 - Knowledge map: evidence from grades, mastery levels per competency with reasons, fading-skill detection.
 - Prerequisite gating: tasks wait for the skills they build on; the parent can allow a task anyway.
 - Diagnostic assessment: a short adaptive check per subject that maps what the student already knows.
+- Telegram parent channel: bind a chat with a one-time code; notifications about content to review, unclear grades
+  and blocked tasks; a daily evening report.
