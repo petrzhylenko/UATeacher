@@ -58,6 +58,7 @@ import ua.uateacher.persistence.jpa.repository.StudentRepository;
 import ua.uateacher.persistence.jpa.repository.SubjectBoardRepository;
 import ua.uateacher.persistence.jpa.repository.TaskItemRepository;
 import ua.uateacher.service.AuditService;
+import ua.uateacher.service.GatingService;
 import ua.uateacher.service.InboxService;
 import ua.uateacher.service.TaskContextBuilder;
 import ua.uateacher.service.TaskGenerationService;
@@ -104,6 +105,7 @@ public class TaskGenerationServiceImpl implements TaskGenerationService {
     private final AuditService audit;
     private final TransactionTemplate tx;
     private final Clock clock;
+    private final GatingService gating;
 
     // ------------------------------------------------------------------ parent API
 
@@ -311,7 +313,17 @@ public class TaskGenerationServiceImpl implements TaskGenerationService {
                         .toList(),
                 task.getDifficulty(),
                 task.getEstimatedMinutes()));
-        transitions.transition(task, TaskStatus.TO_DO, ACTOR, TransitionReason.SCHEDULED, null);
+        // ARCH-01 §5.3: REQUIRED prerequisites must be PROFICIENT (or overridden) before the task may start
+        var gate = gating.check(
+                task.getStudentId(),
+                task.getCompetencies().stream()
+                        .map(TaskCompetencyRef::getCompetencyId)
+                        .toList());
+        if (gate.canStart()) transitions.transition(task, TaskStatus.TO_DO, ACTOR, TransitionReason.SCHEDULED, null);
+        else {
+            transitions.transition(task, TaskStatus.BLOCKED, ACTOR, TransitionReason.GATING_BLOCK, null);
+            gating.reportGaps(task.getStudentId(), gate.unmet());
+        }
 
         r.setStatus(TaskGenerationStatus.SUCCEEDED);
         r.setTaskId(task.getId());

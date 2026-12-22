@@ -44,4 +44,6 @@ public class MessageTypes {
     public static final String GAP_DETECTED = "knowledge.gap.detected";
     /** A proficient or mastered competency is fading (retention below the threshold). */
     public static final String COMPETENCY_DECAYING = "knowledge.competency.decaying";
+    /** The parent unblocked a competency despite unmet prerequisites (Q-A2). */
+    public static final String GATING_OVERRIDE_CREATED = "knowledge.gatingOverride.created";
 }

@@ -45,7 +45,12 @@ public class AmqpTopologyConfig {
     Declarables workQueues() {
         Queue generate = consumerQueue(Topology.TASK_GENERATE_QUEUE);
         Queue evaluated = consumerQueue(Topology.WORK_EVALUATION_QUEUE);
+        Queue gating = consumerQueue(Topology.WORK_GATING_QUEUE);
+        TopicExchange events = new TopicExchange(Topology.EVENTS, true, false);
         return new Declarables(
+                gating,
+                BindingBuilder.bind(gating).to(events).with(MessageTypes.MASTERY_CHANGED),
+                BindingBuilder.bind(gating).to(events).with(MessageTypes.GATING_OVERRIDE_CREATED),
                 generate,
                 BindingBuilder.bind(generate)
                         .to(new TopicExchange(Topology.JOBS, true, false))

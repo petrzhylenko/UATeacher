@@ -4,6 +4,7 @@ import { call, client, type Schemas } from '../api/client';
 import { ErrorMessage } from '../components/ErrorMessage';
 import { useLoad } from '../components/useLoad';
 import { ParentEvaluation } from './ParentEvaluation';
+import { TaskGating } from './TaskGating';
 
 type Item = Schemas['ParentTaskItemResponse'];
 
@@ -30,6 +31,7 @@ export function TaskPage() {
         {t('tasks.difficulty')}: {task.difficulty} · {t('tasks.minutes', { count: task.estimatedMinutes })}
         {data.promptVersion && <> · {data.promptVersion}</>}
       </p>
+      {task.status === 'BLOCKED' && <TaskGating taskId={task.taskId} onUnblocked={() => void reload()} />}
       {data.description && <p>{data.description}</p>}
       <h3>{t('tasks.instructions')}</h3>
       <p>{data.instructions}</p>

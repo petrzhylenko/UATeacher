@@ -4,6 +4,7 @@ import { call, client } from '../api/client';
 import { ErrorMessage } from '../components/ErrorMessage';
 import { KnowledgeMap } from '../components/KnowledgeMap';
 import { useLoad } from '../components/useLoad';
+import { GatingOverrides } from './GatingOverrides';
 
 /** The parent's view of a student's knowledge map (S-06.6). Read-only: mastery comes only from evidence (K3). */
 export function KnowledgePage() {
@@ -41,6 +42,7 @@ export function KnowledgePage() {
           )
         }
       />
+      <GatingOverrides studentId={id} />
     </div>
   );
 }

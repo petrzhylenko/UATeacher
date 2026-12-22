@@ -68,6 +68,8 @@ public enum ErrorCode {
     NO_ACTIVE_RUBRIC(CONFLICT, "No active rubric for this subject and task type"),
     GENERATION_FAILED(CONFLICT, "Task generation failed"),
     EVALUATION_NOT_RETRYABLE(CONFLICT, "This attempt has no failed or inconclusive evaluation to check again"),
+    GATING_OVERRIDE_EXISTS(CONFLICT, "This competency is already unblocked for the student"),
+    GATING_OVERRIDE_REVOKED(CONFLICT, "This override was already revoked"),
 
     // admin
     DEAD_LETTER_RESOLVED(CONFLICT, "Dead letter %s is already resolved");

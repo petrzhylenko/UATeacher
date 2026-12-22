@@ -88,6 +88,9 @@ class LearningWorkIT {
     UUID lesson;
     UUID exercise;
     UUID competency;
+    UUID fixtureSubject;
+    UUID fixtureNode;
+    UUID fixtureVersion;
     UUID mathLesson;
 
     @BeforeEach
@@ -668,6 +671,182 @@ class LearningWorkIT {
         assertThat(projectionRow().get("decaying")).isEqualTo(true);
     }
 
+    // ------------------------------------------------------------------ gating (S-06.5)
+
+    @Test
+    void aTaskWithAnUnmetPrerequisiteIsBlockedAndReopensWhenItIsMet() throws Exception {
+        UUID prerequisite = competency("UKR-2-04", "Розрізняє корінь і закінчення", UUID.randomUUID());
+        requires(competency, prerequisite);
+        String gaps = listen("knowledge.gap.detected");
+
+        String taskId = generatedTask();
+        awaitStatus(taskId, "BLOCKED");
+        assertThat(jdbc.sql("select blocked_reason from work.learning_task where id = :t")
+                        .param("t", UUID.fromString(taskId))
+                        .query(String.class)
+                        .single())
+                .isEqualTo("PREREQUISITE_GAP");
+        JsonNode gate = get("/api/parent/tasks/" + taskId + "/gating");
+        assertThat(gate.path("canStart").asBoolean()).isFalse();
+        assertThat(gate.at("/unmet/0/prerequisiteCode").asString()).isEqualTo("UKR-2-04");
+        assertThat(gate.at("/unmet/0/competencyCode").asString()).isEqualTo("UKR-3-07");
+        assertThat(gate.at("/unmet/0/level").asString()).isEqualTo("NOT_ASSESSED");
+        JsonNode gap = received(gaps);
+        assertThat(gap.at("/payload/competencyId").asString()).isEqualTo(prerequisite.toString());
+        assertThat(gap.at("/payload/isPrerequisiteOf/0").asString()).isEqualTo(competency.toString());
+        admin.deleteQueue(gaps);
+
+        // three perfect results on the prerequisite make it PROFICIENT; the task reopens by itself
+        for (int i = 0; i < 3; i++) {
+            var e = evidenceEvent(UUID.randomUUID(), UUID.randomUUID(), null, 1.0, Instant.now(), prerequisite);
+            asParent(() -> knowledge.onEvaluationCompleted(e));
+        }
+        assertThat(projectionLevel(prerequisite)).isEqualTo("PROFICIENT");
+        awaitStatus(taskId, "TO_DO");
+        assertThat(get("/api/parent/tasks/" + taskId).path("history").findValues("reason").stream()
+                        .map(JsonNode::asString))
+                .containsExactly("CREATED", "GATING_BLOCK", "UNBLOCKED");
+        assertThat(get("/api/parent/tasks/" + taskId + "/gating")
+                        .path("canStart")
+                        .asBoolean())
+                .isTrue();
+    }
+
+    @Test
+    void theParentCanUnblockWithAnAuditedOverrideThatNeverChangesMastery() throws Exception {
+        UUID prerequisite = competency("UKR-2-04", "Розрізняє корінь і закінчення", UUID.randomUUID());
+        requires(competency, prerequisite);
+        String taskId = generatedTask();
+        awaitStatus(taskId, "BLOCKED");
+
+        assertThat(code(post(
+                        "/api/parent/students/" + student + "/gating-overrides",
+                        Map.of("competencyId", competency.toString(), "reason", " "),
+                        HttpStatus.BAD_REQUEST)))
+                .isEqualTo("VALIDATION_FAILED");
+        JsonNode created = post(
+                "/api/parent/students/" + student + "/gating-overrides",
+                Map.of("competencyId", competency.toString(), "reason", "Вивчали це в школі восени"),
+                HttpStatus.CREATED);
+        assertThat(created.path("active").asBoolean()).isTrue();
+        assertThat(created.path("competencyCode").asString()).isEqualTo("UKR-3-07");
+        awaitStatus(taskId, "TO_DO");
+
+        // access only: the prerequisite is still not assessed
+        assertThat(projectionLevel(prerequisite)).isNull();
+        assertThat(get("/api/parent/students/" + student + "/competencies/" + prerequisite)
+                        .path("level")
+                        .asString())
+                .isEqualTo("NOT_ASSESSED");
+        String audit = jdbc.sql(
+                        "select details::text from platform.audit_log where action = 'GATING_OVERRIDE_CREATED' and entity_id = :o")
+                .param("o", UUID.fromString(created.path("overrideId").asString()))
+                .query(String.class)
+                .single();
+        assertThat(audit).contains(competency.toString()).doesNotContain("школі");
+
+        assertThat(code(post(
+                        "/api/parent/students/" + student + "/gating-overrides",
+                        Map.of("competencyId", competency.toString(), "reason", "ще раз"),
+                        HttpStatus.CONFLICT)))
+                .isEqualTo("GATING_OVERRIDE_EXISTS");
+        String id = created.path("overrideId").asString();
+        assertThat(post("/api/parent/gating-overrides/" + id + "/revoke", null, HttpStatus.OK)
+                        .path("active")
+                        .asBoolean())
+                .isFalse();
+        assertThat(code(post("/api/parent/gating-overrides/" + id + "/revoke", null, HttpStatus.CONFLICT)))
+                .isEqualTo("GATING_OVERRIDE_REVOKED");
+        JsonNode list = get("/api/parent/students/" + student + "/gating-overrides");
+        assertThat(list).hasSize(1);
+        assertThat(list.at("/0/revokedAt").isMissingNode()).isFalse();
+        // a revoked override does not pull an unblocked task back
+        assertThat(jdbc.sql("select status from work.learning_task where id = :t")
+                        .param("t", UUID.fromString(taskId))
+                        .query(String.class)
+                        .single())
+                .isEqualTo("TO_DO");
+    }
+
+    @Test
+    void progressOnAnEquivalentEditionCountsEvenWhenDecaying() throws Exception {
+        UUID lineage = UUID.randomUUID();
+        UUID older = competency("UKR-2-04-OLD", "Розрізняє корінь і закінчення (попереднє видання)", lineage);
+        UUID prerequisite = competency("UKR-2-04", "Розрізняє корінь і закінчення", lineage);
+        requires(competency, prerequisite);
+        // six perfect results on the older edition, 15 days ago: PROFICIENT but DECAYING
+        for (int i = 0; i < 6; i++) {
+            var e = evidenceEvent(
+                    UUID.randomUUID(),
+                    UUID.randomUUID(),
+                    null,
+                    1.0,
+                    Instant.now().minus(Duration.ofDays(15)),
+                    older);
+            asParent(() -> knowledge.onEvaluationCompleted(e));
+        }
+        String taskId = generatedTask();
+        awaitStatus(taskId, "TO_DO");
+        assertThat(get("/api/parent/tasks/" + taskId + "/gating")
+                        .path("canStart")
+                        .asBoolean())
+                .isTrue();
+    }
+
+    private UUID competency(String code, String statement, UUID lineage) {
+        UUID id = UUID.randomUUID();
+        sql(
+                """
+                insert into curriculum.competency (id, curriculum_subject_id, node_id, code, statement, grade, lineage_key,
+                    source_document_version_id, source_page, source_quote, status)
+                values (:id, :cs, :n, :code, :st, 2, :lk, :v, 1, 'корінь', 'ACTIVE')""",
+                Map.of(
+                        "id",
+                        id,
+                        "cs",
+                        fixtureSubject,
+                        "n",
+                        fixtureNode,
+                        "code",
+                        code,
+                        "st",
+                        statement,
+                        "lk",
+                        lineage,
+                        "v",
+                        fixtureVersion));
+        return id;
+    }
+
+    private void requires(UUID dependent, UUID prerequisite) {
+        sql("""
+                insert into curriculum.competency_dependency (id, competency_id, prerequisite_id, strength, origin)
+                values (:id, :c, :p, 'REQUIRED', 'PROGRAM_EXPLICIT')""", Map.of("id", UUID.randomUUID(), "c", dependent, "p", prerequisite));
+    }
+
+    private String projectionLevel(UUID competencyId) {
+        return jdbc.sql("select level from knowledge.student_competency where student_id = :s and competency_id = :c")
+                .param("s", student)
+                .param("c", competencyId)
+                .query(String.class)
+                .optional()
+                .orElse(null);
+    }
+
+    private KnowledgeService.EvaluationCompleted evidenceEvent(
+            UUID messageId, UUID evaluationId, UUID supersedes, double score, Instant at, UUID competencyId) {
+        return new KnowledgeService.EvaluationCompleted(
+                messageId,
+                evaluationId,
+                student,
+                "TASK",
+                supersedes,
+                at,
+                1,
+                List.of(new KnowledgeService.EvidenceInput(
+                        competencyId, BigDecimal.valueOf(score), 3, BigDecimal.ONE, "PRACTICE", true)));
+    }
+
     private KnowledgeService.EvaluationCompleted evidenceEvent(
             UUID messageId, UUID evaluationId, UUID supersedes, double score, Instant at) {
         return new KnowledgeService.EvaluationCompleted(
@@ -995,6 +1174,9 @@ class LearningWorkIT {
         UUID cv = UUID.randomUUID();
         UUID cs = UUID.randomUUID();
         UUID node = UUID.randomUUID();
+        fixtureSubject = cs;
+        fixtureNode = node;
+        fixtureVersion = version;
         competency = UUID.randomUUID();
         lesson = UUID.randomUUID();
         exercise = UUID.randomUUID();
@@ -1104,6 +1286,7 @@ class LearningWorkIT {
                     "delete from work.task_material where task_id in " + tasks,
                     "delete from work.learning_task where household_id = :h",
                     "delete from work.subject_board where household_id = :h",
+                    "delete from knowledge.gating_override where household_id = :h",
                     "delete from knowledge.student_competency_history where student_id in " + students,
                     "delete from knowledge.student_competency where student_id in " + students,
                     "delete from knowledge.competency_evidence where household_id = :h",
@@ -1113,7 +1296,8 @@ class LearningWorkIT {
                     "delete from content.learning_material where id in " + materials
                             + " and parent_material_id is not null",
                     "delete from content.learning_material where id in " + materials,
-                    "delete from curriculum.competency where code = 'UKR-3-07' and curriculum_subject_id in (select cs.id from curriculum.curriculum_subject cs join curriculum.curriculum_version cv on cv.id = cs.curriculum_version_id join curriculum.curriculum c on c.id = cv.curriculum_id where c.name = 'Програма для тесту')",
+                    "delete from curriculum.competency_dependency where competency_id in (select id from curriculum.competency where code like 'UKR-%' and curriculum_subject_id in (select cs.id from curriculum.curriculum_subject cs join curriculum.curriculum_version cv on cv.id = cs.curriculum_version_id join curriculum.curriculum c on c.id = cv.curriculum_id where c.name = 'Програма для тесту'))",
+                    "delete from curriculum.competency where code like 'UKR-%' and curriculum_subject_id in (select cs.id from curriculum.curriculum_subject cs join curriculum.curriculum_version cv on cv.id = cs.curriculum_version_id join curriculum.curriculum c on c.id = cv.curriculum_id where c.name = 'Програма для тесту')",
                     "delete from curriculum.curriculum_node where curriculum_subject_id in (select cs.id from curriculum.curriculum_subject cs join curriculum.curriculum_version cv on cv.id = cs.curriculum_version_id join curriculum.curriculum c on c.id = cv.curriculum_id where c.name = 'Програма для тесту')",
                     "delete from curriculum.curriculum_subject where curriculum_version_id in (select cv.id from curriculum.curriculum_version cv join curriculum.curriculum c on c.id = cv.curriculum_id where c.name = 'Програма для тесту')",
                     "delete from curriculum.curriculum_version where curriculum_id in (select id from curriculum.curriculum where name = 'Програма для тесту')",

@@ -57,6 +57,15 @@ public class KnowledgeEventProducer {
         outbox.event(MessageTypes.COMPETENCY_DECAYING, "StudentCompetency", studentId, null, p);
     }
 
+    public void overrideCreated(UUID overrideId, UUID studentId, UUID competencyId, UUID parentId) {
+        Map<String, Object> p = new HashMap<>();
+        p.put("overrideId", overrideId.toString());
+        p.put("studentId", studentId.toString());
+        p.put("competencyId", competencyId.toString());
+        p.put("parentId", parentId.toString());
+        outbox.event(MessageTypes.GATING_OVERRIDE_CREATED, "GatingOverride", overrideId, null, p);
+    }
+
     private static Map<String, Object> base(UUID studentId, UUID competencyId, String subjectCode) {
         Map<String, Object> p = new HashMap<>();
         p.put("studentId", studentId.toString());

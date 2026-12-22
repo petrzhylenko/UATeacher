@@ -43,4 +43,13 @@ public interface LearningTaskRepository extends JpaRepository<LearningTask, UUID
             where t.studentId = :studentId group by t.boardId, t.status
             """)
     List<Object[]> countByBoardAndStatus(UUID studentId);
+
+    /** The student's tasks blocked for the given reason, oldest first (gating re-check, ARCH-01 §5.3). */
+    @Query("""
+            select t from LearningTask t
+            where t.studentId = :studentId and t.status = ua.uateacher.common.domain.TaskStatus.BLOCKED
+              and t.blockedReason = :reason
+            order by t.createdAt
+            """)
+    List<LearningTask> findBlocked(UUID studentId, ua.uateacher.common.domain.BlockedReason reason);
 }

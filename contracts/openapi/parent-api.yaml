@@ -779,6 +779,54 @@ paths:
           content: {application/json: {schema: {$ref: '#/components/schemas/CompetencyMasteryResponse'}}}
         default: {$ref: '#/components/responses/Problem'}
 
+  /students/{id}/gating-overrides:
+    parameters: [{$ref: '#/components/parameters/Id'}]
+    get:
+      tags: [Knowledge]
+      operationId: listGatingOverrides
+      summary: The student's gating overrides, newest first, revoked ones included
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {type: array, items: {$ref: '#/components/schemas/GatingOverrideResponse'}}
+        default: {$ref: '#/components/responses/Problem'}
+    post:
+      tags: [Knowledge]
+      operationId: createGatingOverride
+      summary: Let the student start work on a competency despite unmet prerequisites (Q-A2); access only, audited
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/GatingOverrideRequest'}}}
+      responses:
+        '201':
+          description: Created
+          content: {application/json: {schema: {$ref: '#/components/schemas/GatingOverrideResponse'}}}
+        default: {$ref: '#/components/responses/Problem'}
+  /gating-overrides/{id}/revoke:
+    parameters: [{$ref: '#/components/parameters/Id'}]
+    post:
+      tags: [Knowledge]
+      operationId: revokeGatingOverride
+      summary: Revoke an override; tasks already unblocked stay as they are
+      responses:
+        '200':
+          description: OK
+          content: {application/json: {schema: {$ref: '#/components/schemas/GatingOverrideResponse'}}}
+        default: {$ref: '#/components/responses/Problem'}
+  /tasks/{id}/gating:
+    parameters: [{$ref: '#/components/parameters/Id'}]
+    get:
+      tags: [Knowledge]
+      operationId: getTaskGating
+      summary: Whether the task's competencies have their REQUIRED prerequisites (ARCH-01 §5.3) and which are missing
+      responses:
+        '200':
+          description: OK
+          content: {application/json: {schema: {$ref: '#/components/schemas/GatingCheckResponse'}}}
+        default: {$ref: '#/components/responses/Problem'}
+
 components:
   parameters:
     Id: {name: id, in: path, required: true, schema: {type: string, format: uuid}}
@@ -802,6 +850,46 @@ components:
       content: {application/problem+json: {schema: {$ref: '#/components/schemas/Problem'}}}
 
   schemas:
+    GatingOverrideRequest:
+      type: object
+      required: [competencyId, reason]
+      properties:
+        competencyId: {type: string, format: uuid, description: The dependent competency to unblock}
+        reason: {type: string, minLength: 1, maxLength: 500}
+        validTo: {type: string, format: date-time, nullable: true, description: Open-ended when absent}
+    GatingOverrideResponse:
+      type: object
+      required: [overrideId, studentId, competencyId, competencyCode, competencyStatement, reason, validFrom, active]
+      properties:
+        overrideId: {type: string, format: uuid}
+        studentId: {type: string, format: uuid}
+        competencyId: {type: string, format: uuid}
+        competencyCode: {type: string}
+        competencyStatement: {type: string}
+        reason: {type: string}
+        validFrom: {type: string, format: date-time}
+        validTo: {type: string, format: date-time, nullable: true}
+        revokedAt: {type: string, format: date-time, nullable: true}
+        active: {type: boolean}
+    UnmetPrerequisite:
+      type: object
+      required: [competencyId, competencyCode, prerequisiteId, prerequisiteCode, prerequisiteStatement, level]
+      properties:
+        competencyId: {type: string, format: uuid, description: The task's competency that needs the prerequisite}
+        competencyCode: {type: string}
+        prerequisiteId: {type: string, format: uuid}
+        prerequisiteCode: {type: string}
+        prerequisiteStatement: {type: string}
+        level: {$ref: '#/components/schemas/MasteryLevel'}
+    GatingCheckResponse:
+      type: object
+      required: [studentId, canStart, unmet]
+      properties:
+        studentId: {type: string, format: uuid}
+        canStart: {type: boolean}
+        unmet:
+          type: array
+          items: {$ref: '#/components/schemas/UnmetPrerequisite'}
     MasteryLevel:
       type: string
       enum: [NOT_ASSESSED, GAP, DEVELOPING, PROFICIENT, MASTERED]

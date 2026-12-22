@@ -12,6 +12,8 @@ import ua.uateacher.persistence.jpa.entity.StudentCompetency;
 public interface StudentCompetencyRepository extends JpaRepository<StudentCompetency, StudentCompetency.Key> {
     Optional<StudentCompetency> findByStudentIdAndCompetencyId(UUID studentId, UUID competencyId);
 
+    List<StudentCompetency> findByStudentIdAndCompetencyIdIn(UUID studentId, Collection<UUID> competencyIds);
+
     List<StudentCompetency> findByLevelIn(Collection<MasteryLevel> levels);
 
     @Query("select count(s) from StudentCompetency s where s.algorithmVersion <> :version")
