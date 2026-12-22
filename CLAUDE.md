@@ -48,4 +48,17 @@ Rules (also enforced by `ArchitectureTest`):
 - Nothing personal reaches an LLM prompt; the student's name never goes to the model.
 - Tests use the fake LLM provider; never call a real model from tests.
 - UI strings are Ukrainian via i18n keys; problem details are English without personal data.
-- Commit messages: `[UATCHR-NNNN] summary`.
+
+## Git workflow (GitFlow)
+
+- `main` holds stable releases only (tagged `vX.Y.Z`); `develop` is the integration branch with `X.Y.Z-SNAPSHOT`
+  versions. Both are protected: changes only through pull requests, never direct pushes.
+- One task — one branch — one PR, however small. Branches: `feature/UATCHR-NNNN-short-description` from and into
+  `develop`; `hotfix/...` from and into `main` (then a separate PR into `develop`); `release/X.Y.Z` from `develop`
+  into `main`.
+- Commits and PR titles follow Conventional Commits with the task key: `type(scope): [UATCHR-NNNN] description`
+  (e.g. `feat(planning): [UATCHR-0028] planner first cut`), in English, one logical change per commit.
+- PRs start as drafts and use `.github/pull_request_template.md`; they are merged with a merge commit, only by the
+  maintainer. Run `./check` before pushing.
+- User-visible changes go into `CHANGELOG.md` under Unreleased (Keep a Changelog).
+- No scope creep: a bug found along the way is reported, not fixed in the same branch.

@@ -8,6 +8,7 @@ import { StudentBoard, StudentBoards } from './StudentBoards';
 import { StudentLoginPage } from './StudentLoginPage';
 import { StudentAttempt } from './StudentAttempt';
 import { StudentKnowledge } from './StudentKnowledge';
+import { StudentSchedule } from './StudentSchedule';
 import { StudentTask } from './StudentTask';
 
 /** The student app (served on the student connector): login, then the subject boards and tasks (E-08). */
@@ -30,6 +31,7 @@ export function StudentApp() {
         <h1>{t('student.hello', { name: me.data.firstName })}</h1>
         <nav>
           <Link to="/student">{t('student.boards')}</Link>
+          <Link to="/student/schedule">{t('student.schedule')}</Link>
           <Link to="/student/knowledge">{t('student.knowledge')}</Link>
         </nav>
         <button
@@ -46,6 +48,7 @@ export function StudentApp() {
           <Route path="/student/tasks/:id" element={<StudentTask />} />
           <Route path="/student/attempts/:id" element={<StudentAttempt />} />
           <Route path="/student/knowledge" element={<StudentKnowledge />} />
+          <Route path="/student/schedule" element={<StudentSchedule />} />
           <Route path="*" element={<StudentBoards emptyText={t('student.noTasksYet')} />} />
         </Routes>
       </main>

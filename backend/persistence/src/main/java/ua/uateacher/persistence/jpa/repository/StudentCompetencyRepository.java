@@ -14,6 +14,8 @@ public interface StudentCompetencyRepository extends JpaRepository<StudentCompet
 
     List<StudentCompetency> findByStudentIdAndCompetencyIdIn(UUID studentId, Collection<UUID> competencyIds);
 
+    List<StudentCompetency> findByStudentIdAndDecayingTrue(UUID studentId);
+
     List<StudentCompetency> findByLevelIn(Collection<MasteryLevel> levels);
 
     @Query("select count(s) from StudentCompetency s where s.algorithmVersion <> :version")

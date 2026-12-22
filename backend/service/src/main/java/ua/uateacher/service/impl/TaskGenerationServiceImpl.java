@@ -140,6 +140,28 @@ public class TaskGenerationServiceImpl implements TaskGenerationService {
     }
 
     @Override
+    @Transactional
+    public UUID requestForPlanner(UUID studentId, TaskGenerationRequest request, TaskOrigin origin) {
+        TaskGenerationCommand c = validator.validate(studentId, request);
+        GenerationRequest r = requests.save(GenerationRequest.builder()
+                .id(Ids.next())
+                .householdId(RequestContext.householdId())
+                .studentId(c.studentId())
+                .enrollmentId(c.enrollmentId())
+                .lessonMaterialId(c.lessonMaterialId())
+                .taskType(c.taskType())
+                .origin(origin)
+                .difficulty(c.difficulty())
+                .requestedBy(RequestContext.actor())
+                .status(TaskGenerationStatus.QUEUED)
+                .build());
+        jobs.requestGeneration(r.getId());
+        log.info(
+                "Task generation {} queued by the planner ({}) for lesson {}", r.getId(), origin, c.lessonMaterialId());
+        return r.getId();
+    }
+
+    @Override
     @Transactional(readOnly = true)
     public TaskGenerationResponse get(UUID id) {
         GenerationRequest r = requests.findByIdAndHouseholdId(id, RequestContext.householdId())

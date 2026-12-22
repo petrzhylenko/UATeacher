@@ -13,6 +13,8 @@ spring:
           initial-interval: 100ms
           multiplier: 1
 uat:
+  planning:
+    triggers: false        # planner runs on events race the per-test cleanup; PlanningIT tests switch them on
   web:
     parent-port: 80        # MockMvc requests arrive on port 80; student requests set 8080 themselves
     student-port: 8080
