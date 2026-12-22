@@ -1,0 +1,20 @@
+# Changelog
+
+All notable changes to this project are documented in this file.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to
+[Semantic Versioning](https://semver.org/spec/v2.0.0.html). `develop` carries `-SNAPSHOT` versions; releases are
+tagged `vX.Y.Z` on `main`.
+
+## [Unreleased]
+
+### Added
+- Parent console and student app (one web app, Ukrainian UI) on a layered Java backend with an API-first contract.
+- Parent login with TOTP, student sign-in through the connector, sessions.
+- Curriculum editing and textbook PDF parsing into reviewed lessons.
+- Student onboarding wizard (first cut).
+- Practice task generation from reviewed lessons by the teacher agent, with subject boards for the student.
+- Attempts: starting a task, autosaved answers, submission.
+- Grading: deterministic checks, AI evaluation of open answers with a confidence recheck, grades on the 12-point scale.
+- Knowledge map: evidence from grades, mastery levels per competency with reasons, fading-skill detection.
+- Prerequisite gating: tasks wait for the skills they build on; the parent can allow a task anyway.
