@@ -29,10 +29,12 @@ import ua.uateacher.contract.student.model.ItemAnswer;
 import ua.uateacher.contract.student.model.ItemResponseView;
 import ua.uateacher.messaging.producer.TaskEventProducer;
 import ua.uateacher.persistence.jpa.entity.AttemptItemResponse;
+import ua.uateacher.persistence.jpa.entity.HintEvent;
 import ua.uateacher.persistence.jpa.entity.LearningTask;
 import ua.uateacher.persistence.jpa.entity.TaskAttempt;
 import ua.uateacher.persistence.jpa.entity.TaskItem;
 import ua.uateacher.persistence.jpa.repository.AttemptItemResponseRepository;
+import ua.uateacher.persistence.jpa.repository.HintEventRepository;
 import ua.uateacher.persistence.jpa.repository.LearningTaskRepository;
 import ua.uateacher.persistence.jpa.repository.TaskAttemptRepository;
 import ua.uateacher.persistence.jpa.repository.TaskItemRepository;
@@ -57,6 +59,7 @@ public class AttemptServiceImpl implements AttemptService {
     private final TaskGenerationService generation;
     private final TaskAttemptRepository attempts;
     private final AttemptItemResponseRepository responses;
+    private final HintEventRepository hints;
     private final TaskTransitionService transitions;
     private final TaskEventProducer events;
     private final AnswerValidator validator;
@@ -162,6 +165,8 @@ public class AttemptServiceImpl implements AttemptService {
         TaskAttempt a = attempts.findOwnedLocked(attemptId, actor.uuid()).orElseThrow(() -> notFound("TaskAttempt"));
         throwIf(a.getStatus() != AttemptStatus.DRAFT, ErrorCode.INVALID_STATE, "Attempt", a.getStatus());
         LearningTask task = tasks.findLockedById(a.getTaskId()).orElseThrow();
+        // A5: an Examiner attempt with any hint is invalid (the DB trigger already refuses such hints)
+        throwIf(task.getMode() == TaskMode.EXAMINER && hints.existsByAttemptId(attemptId), ErrorCode.HINTS_NOT_ALLOWED);
         a.setStatus(AttemptStatus.SUBMITTED);
         a.setSubmittedAt(clock.instant());
         attempts.save(a);
@@ -180,6 +185,7 @@ public class AttemptServiceImpl implements AttemptService {
     }
 
     private AttemptResponse view(LearningTask task, TaskAttempt a) {
+        List<HintEvent> given = hints.findByAttemptIdOrderByRequestedAt(a.getId());
         List<TaskItem> taskItems = items.findByTaskIdAndVariantNoOrderByOrdinal(task.getId(), a.getVariantNo());
         Map<UUID, AttemptItemResponse> saved = responses.findByAttemptId(a.getId()).stream()
                 .collect(Collectors.toMap(AttemptItemResponse::getTaskItemId, Function.identity()));
@@ -192,6 +198,10 @@ public class AttemptServiceImpl implements AttemptService {
                         .map(i -> saved.get(i.getId()))
                         .filter(Objects::nonNull)
                         .map(mapper::responseView)
-                        .toList());
+                        .toList(),
+                given.stream().map(mapper::hintView).toList(),
+                a.getStatus() == AttemptStatus.DRAFT
+                        && task.getMode() == TaskMode.TRAINER
+                        && given.size() < HintServiceImpl.MAX_PER_ATTEMPT);
     }
 }

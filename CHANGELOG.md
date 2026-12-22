@@ -21,6 +21,8 @@ tagged `vX.Y.Z` on `main`.
 - Diagnostic assessment: a short adaptive check per subject that maps what the student already knows.
 - Telegram parent channel: bind a chat with a one-time code; notifications about content to review, unclear grades
   and blocked tasks; a daily evening report.
+- Trainer hints: in practice tasks the student can ask for up to three graded hints per question (never the answer);
+  hints count against independence in the knowledge map and are refused in test mode.
 - Remediation and test variants: after every third failure in a row a task waits for remedial practice and reopens by
   itself once the skill is mastered; the parent can ask for a test-mode task («Контрольна») that gets new questions
   after each failure; overdue tasks are marked.

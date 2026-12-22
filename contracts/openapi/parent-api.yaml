@@ -2065,7 +2065,7 @@ components:
       enum: [DRAFT, SUBMITTED, EVALUATED]
     ParentAttemptResponse:
       type: object
-      required: [attemptId, attemptNo, status, startedAt, responses]
+      required: [attemptId, attemptNo, status, startedAt, responses, hints]
       properties:
         attemptId: {type: string, format: uuid}
         attemptNo: {type: integer}
@@ -2074,6 +2074,16 @@ components:
         submittedAt: {type: string, format: date-time}
         responses: {type: array, items: {$ref: '#/components/schemas/AttemptResponseItem'}}
         evaluation: {$ref: '#/components/schemas/ParentEvaluationResponse'}
+        hints: {type: array, items: {$ref: '#/components/schemas/HintEntryResponse'}}
+    HintEntryResponse:
+      description: A Trainer hint the student asked for; each lowers the independence of the evidence (ARCH-01 §5.1)
+      type: object
+      required: [itemId, level, content, requestedAt]
+      properties:
+        itemId: {type: string, format: uuid}
+        level: {type: integer}
+        content: {type: string}
+        requestedAt: {type: string, format: date-time}
     EvaluationStatus:
       type: string
       enum: [PENDING, COMPLETED, INCONCLUSIVE, FAILED_TECHNICAL, SUPERSEDED]

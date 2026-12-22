@@ -19,6 +19,7 @@ import ua.uateacher.contract.student.model.ItemResponseView;
 import ua.uateacher.contract.student.model.StudentTaskItem;
 import ua.uateacher.contract.student.model.TaskCardResponse;
 import ua.uateacher.persistence.jpa.entity.AttemptItemResponse;
+import ua.uateacher.persistence.jpa.entity.HintEvent;
 import ua.uateacher.persistence.jpa.entity.LearningTask;
 import ua.uateacher.persistence.jpa.entity.TaskAttempt;
 import ua.uateacher.persistence.jpa.entity.TaskItem;
@@ -115,7 +116,8 @@ public interface WorkMapper {
     default ParentAttemptResponse parentAttempt(
             TaskAttempt a,
             List<AttemptItemResponse> rs,
-            ua.uateacher.contract.model.ParentEvaluationResponse evaluation) {
+            ua.uateacher.contract.model.ParentEvaluationResponse evaluation,
+            List<HintEvent> hints) {
         return new ParentAttemptResponse(
                 a.getId(),
                 a.getAttemptNo(),
@@ -126,7 +128,16 @@ public interface WorkMapper {
                         .map(r -> new AttemptResponseItem(
                                 r.getTaskItemId(), parentAnswer(r.getResponse()), r.getAnsweredAt()))
                         .toList(),
-                evaluation);
+                evaluation,
+                hints.stream()
+                        .map(h -> new ua.uateacher.contract.model.HintEntryResponse(
+                                h.getTaskItemId(), h.getHintLevel(), h.getContentUk(), h.getRequestedAt()))
+                        .toList());
+    }
+
+    default ua.uateacher.contract.student.model.HintView hintView(HintEvent h) {
+        return new ua.uateacher.contract.student.model.HintView(
+                h.getId(), h.getTaskItemId(), h.getHintLevel(), h.getContentUk(), h.getRequestedAt());
     }
 
     private static List<String> strings(JsonNode array) {

@@ -74,6 +74,9 @@ public enum ErrorCode {
     // admin
     DIAGNOSTIC_NOTHING_TO_ASSESS(CONFLICT, "The enrollment has no active competencies to assess"),
     EXAM_VARIANT_PENDING(CONFLICT, "A new variant of this task is being prepared"),
+    HINTS_NOT_ALLOWED(CONFLICT, "Hints are not available for this task"),
+    HINT_LIMIT_REACHED(CONFLICT, "No more hints are available"),
+    HINT_UNAVAILABLE(HttpStatus.SERVICE_UNAVAILABLE, "A hint could not be prepared right now"),
     TELEGRAM_NOT_CONFIGURED(CONFLICT, "Telegram is not configured on this server"),
     DEAD_LETTER_RESOLVED(CONFLICT, "Dead letter %s is already resolved");
 

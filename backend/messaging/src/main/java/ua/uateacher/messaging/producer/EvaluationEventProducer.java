@@ -18,7 +18,7 @@ import ua.uateacher.messaging.OutboxPublisher;
 @Component
 @RequiredArgsConstructor
 public class EvaluationEventProducer {
-    public static final int EVIDENCE_INPUTS_VERSION = 1;
+    public static final int EVIDENCE_INPUTS_VERSION = 2; // v2: independence from Trainer hints (D-112)
 
     private final OutboxPublisher outbox;
 

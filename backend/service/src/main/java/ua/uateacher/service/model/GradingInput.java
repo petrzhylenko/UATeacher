@@ -29,7 +29,8 @@ public record GradingInput(
         BigDecimal passThreshold,
         Map<String, String> errorCodes,
         List<UUID> competencyIds,
-        List<String> studentNames) {
+        List<String> studentNames,
+        BigDecimal independence) {
 
     public record Item(
             UUID id,

@@ -67,6 +67,7 @@ import ua.uateacher.persistence.jpa.repository.EvaluationCriterionScoreRepositor
 import ua.uateacher.persistence.jpa.repository.EvaluationErrorRepository;
 import ua.uateacher.persistence.jpa.repository.EvaluationRepository;
 import ua.uateacher.persistence.jpa.repository.GradeScaleVersionRepository;
+import ua.uateacher.persistence.jpa.repository.HintEventRepository;
 import ua.uateacher.persistence.jpa.repository.LearningTaskRepository;
 import ua.uateacher.persistence.jpa.repository.RubricVersionRepository;
 import ua.uateacher.persistence.jpa.repository.StudentRepository;
@@ -79,6 +80,7 @@ import ua.uateacher.service.InboxService;
 import ua.uateacher.service.mapper.EvaluationMapper;
 import ua.uateacher.service.model.EvaluationProposal;
 import ua.uateacher.service.model.GradingInput;
+import ua.uateacher.service.support.Independence;
 
 /**
  * "LLM proposes, domain decides" (ARCH-01 §6.2) in three steps: a short transaction stores a PENDING evaluation and
@@ -101,6 +103,7 @@ public class EvaluationServiceImpl implements EvaluationService {
     private final TaskAttemptRepository attempts;
     private final LearningTaskRepository tasks;
     private final TaskItemRepository items;
+    private final HintEventRepository hints;
     private final AttemptItemResponseRepository responses;
     private final RubricVersionRepository rubrics;
     private final GradeScaleVersionRepository scales;
@@ -196,10 +199,11 @@ public class EvaluationServiceImpl implements EvaluationService {
         Map<UUID, JsonNode> answers = responses.findByAttemptId(attemptId).stream()
                 .filter(r -> Objects.nonNull(r.getResponse()))
                 .collect(Collectors.toMap(AttemptItemResponse::getTaskItemId, AttemptItemResponse::getResponse));
+        List<TaskItem> variantItems =
+                items.findByTaskIdAndVariantNoOrderByOrdinal(task.getId(), attempt.getVariantNo());
         List<GradingInput.Item> gradingItems =
-                items.findByTaskIdAndVariantNoOrderByOrdinal(task.getId(), attempt.getVariantNo()).stream()
-                        .map(i -> item(i, answers.get(i.getId())))
-                        .toList();
+                variantItems.stream().map(i -> item(i, answers.get(i.getId()))).toList();
+        BigDecimal independence = Independence.of(variantItems, hints.findByAttemptIdOrderByRequestedAt(attemptId));
         BigDecimal threshold = task.getCompletionCriteria().has("minTotal")
                 ? task.getCompletionCriteria().get("minTotal").decimalValue()
                 : scale.getPassThresholdDefault();
@@ -239,7 +243,8 @@ public class EvaluationServiceImpl implements EvaluationService {
                         .toList(),
                 Stream.of(student.getFirstName(), student.getLastName())
                         .filter(StringUtils::hasText)
-                        .toList());
+                        .toList(),
+                independence);
     }
 
     private static GradingInput.Item item(TaskItem i, JsonNode response) {
@@ -448,7 +453,7 @@ public class EvaluationServiceImpl implements EvaluationService {
                                 id,
                                 g.total().divide(BigDecimal.valueOf(100), 4, RoundingMode.DOWN),
                                 in.difficulty(),
-                                BigDecimal.ONE, // no hints yet (T-08.4.2)
+                                in.independence(), // from Trainer hints (D-112)
                                 in.taskType(),
                                 Objects.isNull(ai) ? null : ai.proposal().demonstratesUnderstanding()))
                         .toList()));
