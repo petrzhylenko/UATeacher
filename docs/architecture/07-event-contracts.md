@@ -1,6 +1,6 @@
 # ARCH-07 — Event Contracts
 
-**Status:** Draft for review
+**Status:** Accepted 2026-12-22 as the working baseline; later changes go in as decisions-log entries
 **Depends on:** [ARCH-01](01-domain-model.md) §2.2 and §13, [ARCH-02](02-erd.md) §4, [ARCH-04](04-technical-architecture.md) §6.3 and §7, [ARCH-05](05-security-privacy.md), [ARCH-06](06-rest-api.md) §3.9
 **Next:** ARCH-08 Testing Strategy
 

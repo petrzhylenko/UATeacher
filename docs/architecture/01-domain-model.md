@@ -1,6 +1,6 @@
 # ARCH-01 — Domain Model & Bounded Contexts
 
-**Status:** Draft for review
+**Status:** Accepted 2026-12-22 as the working baseline; later changes go in as decisions-log entries
 **Depends on:** [ARCH-00](00-requirements-analysis.md), [Decisions log](00a-decisions-log.md)
 **Next:** [ARCH-02 PostgreSQL ERD & MongoDB schemas](02-erd.md)
 

@@ -1,6 +1,6 @@
 # ARCH-05 — Security & Privacy
 
-**Status:** Draft for review
+**Status:** Accepted 2026-12-22 as the working baseline; later changes go in as decisions-log entries
 **Depends on:** [ARCH-00](00-requirements-analysis.md) (R4, R6, R7, R15), [Decisions log](00a-decisions-log.md), [ARCH-01](01-domain-model.md), [ARCH-02](02-erd.md), [ARCH-04](04-technical-architecture.md)
 **Next:** ARCH-06 REST API
 

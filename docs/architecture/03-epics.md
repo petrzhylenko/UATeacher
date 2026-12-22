@@ -1,6 +1,6 @@
 # ARCH-03 — Epics, Stories & Tasks
 
-**Status:** Draft for review
+**Status:** Accepted 2026-12-22 as the working baseline; later changes go in as decisions-log entries
 **Depends on:** [ARCH-00](00-requirements-analysis.md), [Decisions log](00a-decisions-log.md), [ARCH-01 Domain Model](01-domain-model.md), [ARCH-02 ERD](02-erd.md)
 **Next:** Step 4 of the process, implementation (starts only after this document is approved)
 

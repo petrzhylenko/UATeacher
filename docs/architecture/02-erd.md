@@ -1,6 +1,6 @@
 # ARCH-02 — PostgreSQL ERD & MongoDB Schemas
 
-**Status:** Draft for review
+**Status:** Accepted 2026-12-22 as the working baseline; later changes go in as decisions-log entries
 **Depends on:** [ARCH-01 Domain Model](01-domain-model.md)
 **Storage stack (decision P1 rejected → spec stack):** PostgreSQL (source of truth) · MongoDB (derived document and AI data) · MinIO (binaries) · RabbitMQ (events via outbox)
 

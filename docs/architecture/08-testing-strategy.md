@@ -1,6 +1,6 @@
 # ARCH-08 — Testing Strategy
 
-**Status:** Draft for review
+**Status:** Accepted 2026-12-22 as the working baseline; later changes go in as decisions-log entries
 **Depends on:** [ARCH-01](01-domain-model.md) (invariants), [ARCH-03](03-epics.md) §0.3 (Definition of Done), [ARCH-04](04-technical-architecture.md) §5.1 (`./check`), [ARCH-05](05-security-privacy.md) §8, [ARCH-06](06-rest-api.md), [ARCH-07](07-event-contracts.md)
 **Next:** SP-GRADE → ARCH-09 Prompts & AI Evaluation; SP-KDE → ARCH-10 Desktop Agent
 

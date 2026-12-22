@@ -1,6 +1,6 @@
 # ARCH-04 — Technical Architecture
 
-**Status:** Draft for review
+**Status:** Accepted 2026-12-22 as the working baseline; later changes go in as decisions-log entries
 **Depends on:** [ARCH-00](00-requirements-analysis.md), [Decisions log](00a-decisions-log.md), [ARCH-01](01-domain-model.md), [ARCH-02](02-erd.md), [ARCH-03](03-epics.md)
 **Next:** ARCH-05 Security & Privacy, ARCH-06 REST API, ARCH-07 Event Contracts, ARCH-08 Testing Strategy, ARCH-09 Prompts & AI Evaluation, ARCH-10 Desktop Agent (all before M0 code, OQ-15)
 
