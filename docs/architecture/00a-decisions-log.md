@@ -67,6 +67,7 @@ Date format: YYYY-MM-DD.
 ## Remaining open items
 
 - **O2.** Which program and textbooks the school uses for grade 4 and grade 5 Ukrainian Language (the parent asks the class teacher). Not blocking for ARCH-01/02, but blocking for the first content-ingestion test.
+  - *Collected 2026-12-22 (issue #20), grade 4, 2021 editions; the PDFs stay outside the repository (git-ignored `backend/app/src/test/resources/docs`):* Українська мова 4 (Кравцова, part 1), Українська мова 4 (Савчук, part 2), Я досліджую світ 4 (Гільберг, part 1), Математика 4 (workbook). Still open: the program the school follows, grade 5 programs and textbooks, and the school's annual-assessment requirements.
 
 ## Answers to ARCH-01 / ARCH-02 open questions (2026-12-18)
 
