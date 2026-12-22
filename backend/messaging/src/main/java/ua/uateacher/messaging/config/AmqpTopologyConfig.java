@@ -117,4 +117,15 @@ public class AmqpTopologyConfig {
                 BindingBuilder.bind(triggers).to(events).with(MessageTypes.TASK_CREATED),
                 BindingBuilder.bind(triggers).to(events).with(MessageTypes.TASK_STATUS_CHANGED));
     }
+
+    @Bean
+    Declarables commsQueues() {
+        Queue notify = consumerQueue(Topology.COMMS_NOTIFY_QUEUE);
+        TopicExchange events = new TopicExchange(Topology.EVENTS, true, false);
+        return new Declarables(
+                notify,
+                BindingBuilder.bind(notify).to(events).with(MessageTypes.DOCUMENT_VERSION_PROCESSED),
+                BindingBuilder.bind(notify).to(events).with(MessageTypes.EVALUATION_INCONCLUSIVE),
+                BindingBuilder.bind(notify).to(events).with(MessageTypes.TASK_STATUS_CHANGED));
+    }
 }

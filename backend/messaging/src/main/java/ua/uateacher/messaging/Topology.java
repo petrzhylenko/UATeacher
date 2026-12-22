@@ -28,6 +28,9 @@ public class Topology {
     /** Assessment's queue for {@link MessageTypes#ENROLLMENT_CHANGED}: a started enrollment starts its diagnostic (D-73). */
     public static final String ASSESSMENT_ENROLLMENT_QUEUE = "assessment.enrollment-changed";
 
+    /** Events parents are told about (S-18.1): content to review, inconclusive evaluations, blocked tasks. */
+    public static final String COMMS_NOTIFY_QUEUE = "comms.parent-notifications";
+
     /** Knowledge's consumer queue of {@link MessageTypes#EVALUATION_COMPLETED}; single active consumer (ARCH-07). */
     public static final String KNOWLEDGE_EVALUATION_QUEUE = "knowledge.evaluation-completed";
     /** Work's queue for re-checking gated tasks on mastery changes and overrides (ARCH-01 §5.3). */

@@ -7,7 +7,8 @@ cd backend && ./gradlew :app:bootRun --args='--spring.profiles.active=dev'
 cd web && npm install && npm run dev    # http://127.0.0.1:5173 (proxies /api to the backend on 8081)
 ```
 
-The backend reads the same `.env` values (`UAT_*`) from the environment; `bootRun` loads `deploy/dev/.env` automatically.
+The backend reads the same `.env` values (`UAT_*`) from the environment; `bootRun` loads the repo-root `.env` and
+`deploy/dev/.env` automatically (both git-ignored).
 
 ## Logging in (E-02)
 
@@ -19,3 +20,12 @@ The backend reads the same `.env` values (`UAT_*`) from the environment; `bootRu
 - To skip the parent login while developing: `--uat.auth.mode=DEV_STUB` (dev profile only).
 - Run `deploy/dev/init-secrets.sh` again after pulling this change: it adds `UAT_TOTP_KEY` and
   `UAT_DEV_PARENT_PASSWORD` to an existing `.env`.
+
+## Telegram bot (E-18)
+
+- Put the bot token from @BotFather in a git-ignored `.env` (repo root or `deploy/dev/`): `TELEGRAM_BOT_TOKEN=...`;
+  optionally `TELEGRAM_BOT_USERNAME=...` (without `@`) so the console can name the bot. The dev profile then polls the
+  bot (`uat.telegram.mode: bot`, outbound long polling only); set `UAT_TELEGRAM_MODE=off` to run without it.
+- Console → «Telegram» → «Отримати код для підключення», then send the code to the bot in a private chat.
+- Notifications are sent every 5 seconds; the daily report goes out at 20:00 in the household's time zone
+  (`uat.reports.daily-hour`). Tests always use the in-memory fake (`uat.telegram.mode: fake`).

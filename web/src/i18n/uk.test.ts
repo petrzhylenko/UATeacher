@@ -26,6 +26,7 @@ describe('Ukrainian strings', () => {
       'TRANSITION_FORBIDDEN',
       'NO_ACTIVE_RUBRIC',
       'DIAGNOSTIC_NOTHING_TO_ASSESS',
+      'TELEGRAM_NOT_CONFIGURED',
       'INTERNAL_ERROR',
     ];
     for (const c of codes) expect(uk.errors).toHaveProperty(c);

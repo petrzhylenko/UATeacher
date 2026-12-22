@@ -46,5 +46,13 @@
       "schema": "ai/diagnostic-item.v1.schema.json",
       "sha256": "8e3c7907a5d98f3c187ce9469d2bb78928f0439a2733c6833503f441004f93c4"
     }
+  },
+  "daily-report-narrative": {
+    "v1": {
+      "agent": "PARENT_ASSISTANT",
+      "purpose": "REPORT_NARRATIVE",
+      "schema": null,
+      "sha256": "11999512b2ae5faac8f5adf11e18d9dce6e4275370a26a48262c7f7d11f43f47"
+    }
   }
 }

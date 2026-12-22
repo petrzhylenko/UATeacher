@@ -11,6 +11,7 @@ export const uk = {
     materials: 'Матеріали',
     tasks: 'Завдання',
     knowledge: 'Карта знань',
+    channel: 'Telegram',
   },
   common: {
     loading: 'Завантаження…',
@@ -213,6 +214,7 @@ export const uk = {
     STALE_VERSION: 'Дані змінилися. Оновіть сторінку й спробуйте ще раз.',
     PENDING_PROPOSALS: 'Ще є неперевірені пропозиції.',
     INVALID_STATE: 'Дія недоступна в цьому стані.',
+    TELEGRAM_NOT_CONFIGURED: 'Telegram-бот не налаштований на цьому сервері.',
     DIAGNOSTIC_NOTHING_TO_ASSESS: 'У програмі предмета ще немає вмінь для перевірки.',
     ALREADY_APPLIED: 'Пропозицію вже застосовано.',
     VERSION_NOT_VALID: 'Версія неповна: у кожного предмета мають бути результати навчання.',
@@ -323,6 +325,26 @@ export const uk = {
     noEvidence: 'Результатів ще немає.',
     revoked: 'замінено переоцінкою',
   },
+  /** Parent channel (S-18.1, S-18.2). */
+  channel: {
+    title: 'Telegram і звіти',
+    hint: 'Сповіщення та щоденний вечірній звіт приходять у Telegram. Дитина згадується лише на ім’я; відповіді й повні оцінки туди не надсилаються.',
+    bindings: 'Підключені чати',
+    noBindings: 'Telegram ще не підключено.',
+    mine: 'ваш',
+    revoke: 'Відключити',
+    newCode: 'Отримати код для підключення',
+    sendCode: 'Надішліть цей код боту UATeacher в особистому повідомленні:',
+    sendCodeTo: 'Надішліть цей код боту {{bot}} в особистому повідомленні:',
+    expires: 'Код дійсний до {{time}} і спрацює лише один раз.',
+    reports: 'Щоденні звіти',
+    noReports: 'Звітів ще немає.',
+    show: 'Показати',
+    notifications: 'Надіслані сповіщення',
+    noNotifications: 'Сповіщень ще не було.',
+  },
+  notificationStatus: { PENDING: 'очікує', SENT: 'надіслано', FAILED: 'не вдалося', CANCELLED: 'скасовано' },
+  reportStatus: { GENERATING: 'готується', READY: 'готовий', SENT: 'надіслано', FAILED: 'помилка' },
   /** Diagnostic assessment (S-07.6). */
   diagnostic: {
     title: 'Перевірка знань',

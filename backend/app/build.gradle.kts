@@ -22,13 +22,14 @@ dependencies {
     testRuntimeOnly("org.apache.pdfbox:jbig2-imageio")
 }
 
-// bootRun picks up the local development secrets (deploy/dev/.env, git-ignored).
+// bootRun picks up the local development secrets (repo-root .env and deploy/dev/.env, both git-ignored).
 tasks.named<org.springframework.boot.gradle.tasks.run.BootRun>("bootRun") {
-    val envFile = rootProject.file("../deploy/dev/.env")
-    if (envFile.exists()) {
-        envFile.readLines().filter { it.isNotBlank() && !it.startsWith("#") && it.contains("=") }.forEach {
-            val (k, v) = it.split("=", limit = 2)
-            environment(k.trim(), v.trim())
-        }
+    listOf("../.env", "../deploy/dev/.env").map { rootProject.file(it) }.filter { it.exists() }.forEach { envFile ->
+        envFile.readLines().map { it.trim().removePrefix("export ") }
+            .filter { it.isNotBlank() && !it.startsWith("#") && it.contains("=") }
+            .forEach {
+                val (k, v) = it.split("=", limit = 2)
+                environment(k.trim(), v.trim().removeSurrounding("\"").removeSurrounding("'"))
+            }
     }
 }
