@@ -24,3 +24,7 @@ tagged `vX.Y.Z` on `main`.
 - Remediation and test variants: after every third failure in a row a task waits for remedial practice and reopens by
   itself once the skill is mastered; the parent can ask for a test-mode task («Контрольна») that gets new questions
   after each failure; overdue tasks are marked.
+
+### Fixed
+- The «План» link in the parent console showed a raw text key instead of its label.
+
