@@ -144,6 +144,18 @@ paths:
           content: {application/json: {schema: {$ref: '#/components/schemas/AttemptSummary'}}}
         default: {$ref: '#/components/responses/Problem'}
 
+  /attempts/{id}/evaluation:
+    parameters: [{$ref: '#/components/parameters/Id'}]
+    get:
+      tags: [StudentWork]
+      operationId: getAttemptEvaluation
+      summary: The result of a submitted attempt; PENDING while it is being checked
+      responses:
+        '200':
+          description: OK
+          content: {application/json: {schema: {$ref: '#/components/schemas/StudentEvaluationResponse'}}}
+        default: {$ref: '#/components/responses/Problem'}
+
 components:
   parameters:
     Id: {name: id, in: path, required: true, schema: {type: string, format: uuid}}
@@ -302,3 +314,43 @@ components:
         instructions: {type: string}
         items: {type: array, items: {$ref: '#/components/schemas/StudentTaskItem'}}
         responses: {type: array, items: {$ref: '#/components/schemas/ItemResponseView'}}
+    EvaluationStatus:
+      type: string
+      enum: [PENDING, COMPLETED, INCONCLUSIVE, FAILED_TECHNICAL, SUPERSEDED]
+    EvaluationOutcome:
+      type: string
+      enum: [PASS, FAIL]
+    NextAction:
+      type: string
+      enum: [NONE, REWORK, REMEDIAL, ADVANCE, REASSESS]
+    EvaluatedItem:
+      type: object
+      required: [itemId, points, maxPoints, correct]
+      properties:
+        itemId: {type: string, format: uuid}
+        points: {type: number}
+        maxPoints: {type: number}
+        correct: {type: boolean, description: Full points}
+    StudentEvaluationError:
+      type: object
+      required: [name]
+      properties:
+        itemId: {type: string, format: uuid}
+        name: {type: string, description: The error kind in Ukrainian}
+        quote: {type: string}
+        correction: {type: string}
+        explanation: {type: string}
+    StudentEvaluationResponse:
+      description: Answer keys are never included; for key-checked items only whether they were right
+      type: object
+      required: [attemptId, status, items, errors]
+      properties:
+        attemptId: {type: string, format: uuid}
+        status: {$ref: '#/components/schemas/EvaluationStatus'}
+        totalScore: {type: number}
+        grade12: {type: integer}
+        outcome: {$ref: '#/components/schemas/EvaluationOutcome'}
+        explanation: {type: string}
+        recommendedNextAction: {$ref: '#/components/schemas/NextAction'}
+        items: {type: array, items: {$ref: '#/components/schemas/EvaluatedItem'}}
+        errors: {type: array, items: {$ref: '#/components/schemas/StudentEvaluationError'}}

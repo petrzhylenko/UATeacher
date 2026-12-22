@@ -67,6 +67,7 @@ public enum ErrorCode {
     TRANSITION_FORBIDDEN(HttpStatus.FORBIDDEN, "%s may not move a task from %s to %s"),
     NO_ACTIVE_RUBRIC(CONFLICT, "No active rubric for this subject and task type"),
     GENERATION_FAILED(CONFLICT, "Task generation failed"),
+    EVALUATION_NOT_RETRYABLE(CONFLICT, "This attempt has no failed or inconclusive evaluation to check again"),
 
     // admin
     DEAD_LETTER_RESOLVED(CONFLICT, "Dead letter %s is already resolved");

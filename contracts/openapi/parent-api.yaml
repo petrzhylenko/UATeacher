@@ -740,6 +740,17 @@ paths:
           content: {application/json: {schema: {$ref: '#/components/schemas/ParentTaskDetailResponse'}}}
         default: {$ref: '#/components/responses/Problem'}
 
+  /attempts/{id}/evaluations:
+    parameters: [{$ref: '#/components/parameters/Id'}]
+    post:
+      tags: [Work]
+      operationId: retryEvaluation
+      summary: Check a submitted attempt again after its evaluation failed or was inconclusive (not a re-evaluation of a grade)
+      responses:
+        '202':
+          description: Queued
+        default: {$ref: '#/components/responses/Problem'}
+
 components:
   parameters:
     Id: {name: id, in: path, required: true, schema: {type: string, format: uuid}}
@@ -1589,3 +1600,77 @@ components:
         startedAt: {type: string, format: date-time}
         submittedAt: {type: string, format: date-time}
         responses: {type: array, items: {$ref: '#/components/schemas/AttemptResponseItem'}}
+        evaluation: {$ref: '#/components/schemas/ParentEvaluationResponse'}
+    EvaluationStatus:
+      type: string
+      enum: [PENDING, COMPLETED, INCONCLUSIVE, FAILED_TECHNICAL, SUPERSEDED]
+    EvaluationKind:
+      type: string
+      enum: [PRIMARY, AUTO_RECHECK, PARENT_REQUESTED]
+    EvaluationOutcome:
+      type: string
+      enum: [PASS, FAIL]
+    NextAction:
+      type: string
+      enum: [NONE, REWORK, REMEDIAL, ADVANCE, REASSESS]
+    ScoringMode:
+      type: string
+      enum: [DETERMINISTIC, AI, COMPUTED]
+    ErrorSeverity:
+      type: string
+      enum: [MINOR, MAJOR, CRITICAL]
+    CriterionScoreResponse:
+      type: object
+      required: [code, name, points, maxPoints, source]
+      properties:
+        code: {type: string}
+        name: {type: string}
+        points: {type: number}
+        maxPoints: {type: number}
+        source: {$ref: '#/components/schemas/ScoringMode'}
+    ItemScoreResponse:
+      type: object
+      required: [itemId, points, maxPoints, source]
+      properties:
+        itemId: {type: string, format: uuid}
+        points: {type: number}
+        maxPoints: {type: number}
+        source: {$ref: '#/components/schemas/ScoringMode'}
+        justification: {type: string}
+        evidenceQuotes: {type: array, items: {type: string}}
+    EvaluationErrorResponse:
+      type: object
+      required: [code, name, severity]
+      properties:
+        itemId: {type: string, format: uuid}
+        code: {type: string}
+        name: {type: string}
+        quote: {type: string}
+        correction: {type: string}
+        explanation: {type: string}
+        severity: {$ref: '#/components/schemas/ErrorSeverity'}
+    ParentEvaluationResponse:
+      type: object
+      required: [evaluationId, kind, status, rechecked, sampleCount, startedAt, criteria, items, errors, retryable]
+      properties:
+        evaluationId: {type: string, format: uuid}
+        kind: {$ref: '#/components/schemas/EvaluationKind'}
+        status: {$ref: '#/components/schemas/EvaluationStatus'}
+        totalScore: {type: number}
+        grade12: {type: integer}
+        outcome: {$ref: '#/components/schemas/EvaluationOutcome'}
+        confidence: {type: number}
+        rechecked: {type: boolean, description: Low confidence triggered an independent multi-sample recheck}
+        sampleCount: {type: integer}
+        sampleSpread: {type: number}
+        failureCode: {type: string}
+        explanation: {type: string}
+        recommendedNextAction: {$ref: '#/components/schemas/NextAction'}
+        demonstratesUnderstanding: {type: boolean}
+        promptVersion: {type: string}
+        startedAt: {type: string, format: date-time}
+        completedAt: {type: string, format: date-time}
+        criteria: {type: array, items: {$ref: '#/components/schemas/CriterionScoreResponse'}}
+        items: {type: array, items: {$ref: '#/components/schemas/ItemScoreResponse'}}
+        errors: {type: array, items: {$ref: '#/components/schemas/EvaluationErrorResponse'}}
+        retryable: {type: boolean, description: The parent may ask to check the attempt again}

@@ -108,6 +108,7 @@ uat:
     claude:
       models:
         PRIMARY: claude-opus-5-5
+        RECHECK: claude-opus-5-5     # grading recheck (runs at effort xhigh); a stronger model can be set here
         EXTRACTION: claude-opus-5-5
         LIGHT: claude-sonnet-5-5
       fallbacks: true

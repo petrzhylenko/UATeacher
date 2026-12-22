@@ -27,6 +27,7 @@ import ua.uateacher.persistence.jpa.repository.TaskAttemptRepository;
 import ua.uateacher.persistence.jpa.repository.TaskItemRepository;
 import ua.uateacher.persistence.jpa.repository.TaskStatusHistoryRepository;
 import ua.uateacher.service.CompetencyQueryService;
+import ua.uateacher.service.EvaluationService;
 import ua.uateacher.service.TaskQueryService;
 import ua.uateacher.service.mapper.MaterialMapper;
 import ua.uateacher.service.mapper.WorkMapper;
@@ -43,6 +44,7 @@ public class TaskQueryServiceImpl implements TaskQueryService {
     private final CompetencyQueryService competencies;
     private final TaskAttemptRepository attempts;
     private final AttemptItemResponseRepository responses;
+    private final EvaluationService evaluations;
     private final WorkMapper mapper;
     private final MaterialMapper materialMapper;
 
@@ -91,8 +93,11 @@ public class TaskQueryServiceImpl implements TaskQueryService {
                         .findByAttemptIdIn(list.stream().map(TaskAttempt::getId).toList())
                         .stream()
                         .collect(Collectors.groupingBy(AttemptItemResponse::getAttemptId));
+        var evaluated =
+                evaluations.forParent(list.stream().map(TaskAttempt::getId).toList());
         return list.stream()
-                .map(a -> mapper.parentAttempt(a, byAttempt.getOrDefault(a.getId(), List.of())))
+                .map(a ->
+                        mapper.parentAttempt(a, byAttempt.getOrDefault(a.getId(), List.of()), evaluated.get(a.getId())))
                 .toList();
     }
 

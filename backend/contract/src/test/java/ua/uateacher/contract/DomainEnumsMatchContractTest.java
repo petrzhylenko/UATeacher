@@ -49,7 +49,13 @@ class DomainEnumsMatchContractTest {
                 "ItemType",
                 "CheckMode",
                 "TaskGenerationStatus",
-                "AttemptStatus");
+                "AttemptStatus",
+                "EvaluationStatus",
+                "EvaluationKind",
+                "EvaluationOutcome",
+                "NextAction",
+                "ScoringMode",
+                "ErrorSeverity");
     }
 
     @ParameterizedTest

@@ -55,4 +55,19 @@ public class AmqpTopologyConfig {
                         .to(new TopicExchange(Topology.EVENTS, true, false))
                         .with(MessageTypes.EVALUATION_COMPLETED));
     }
+
+    @Bean
+    Declarables assessmentQueues() {
+        Queue submitted = consumerQueue(Topology.ASSESSMENT_SUBMITTED_QUEUE);
+        Queue run = consumerQueue(Topology.EVALUATION_RUN_QUEUE);
+        return new Declarables(
+                submitted,
+                BindingBuilder.bind(submitted)
+                        .to(new TopicExchange(Topology.EVENTS, true, false))
+                        .with(MessageTypes.TASK_SUBMITTED),
+                run,
+                BindingBuilder.bind(run)
+                        .to(new TopicExchange(Topology.JOBS, true, false))
+                        .with(MessageTypes.EVALUATION_RUN));
+    }
 }

@@ -111,7 +111,10 @@ public interface WorkMapper {
                 a.selectedOptions(), a.order(), a.blanks(), a.number(), a.text());
     }
 
-    default ParentAttemptResponse parentAttempt(TaskAttempt a, List<AttemptItemResponse> rs) {
+    default ParentAttemptResponse parentAttempt(
+            TaskAttempt a,
+            List<AttemptItemResponse> rs,
+            ua.uateacher.contract.model.ParentEvaluationResponse evaluation) {
         return new ParentAttemptResponse(
                 a.getId(),
                 a.getAttemptNo(),
@@ -121,7 +124,8 @@ public interface WorkMapper {
                 rs.stream()
                         .map(r -> new AttemptResponseItem(
                                 r.getTaskItemId(), parentAnswer(r.getResponse()), r.getAnsweredAt()))
-                        .toList());
+                        .toList(),
+                evaluation);
     }
 
     private static List<String> strings(JsonNode array) {

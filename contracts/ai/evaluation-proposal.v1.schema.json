@@ -1,0 +1,45 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:uateacher:ai:evaluation-proposal:v1",
+  "title": "Evaluation proposal (EVALUATE_ANSWER v1)",
+  "description": "The model proposes points for the AI-checked items of one attempt. Item refs, point ranges, error codes and the verbatim-quote rule are checked by code (ARCH-01 §6.2 step 3); totals, grade and outcome are computed by code (A1).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["items", "errors", "demonstratesUnderstanding", "confidence", "recommendedNextAction", "feedbackUk"],
+  "properties": {
+    "items": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["itemRef", "points", "justification", "evidenceQuotes"],
+        "properties": {
+          "itemRef": { "type": "string", "description": "The ref of the item, e.g. Q2" },
+          "points": { "type": "number" },
+          "justification": { "type": "string", "description": "Short, Ukrainian, for the parent" },
+          "evidenceQuotes": { "type": "array", "items": { "type": "string" }, "description": "Exact substrings of the student's response" }
+        }
+      }
+    },
+    "errors": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["itemRef", "code", "quote", "correction", "explanationUk", "severity"],
+        "properties": {
+          "itemRef": { "type": "string" },
+          "code": { "type": "string", "description": "A code from the allowed list" },
+          "quote": { "type": "string", "description": "Exact substring of the student's response" },
+          "correction": { "type": "string" },
+          "explanationUk": { "type": "string", "description": "For the student, Ukrainian" },
+          "severity": { "type": "string", "enum": ["MINOR", "MAJOR", "CRITICAL"] }
+        }
+      }
+    },
+    "demonstratesUnderstanding": { "type": "boolean" },
+    "confidence": { "type": "number" },
+    "recommendedNextAction": { "type": "string", "enum": ["NONE", "REWORK", "REMEDIAL", "ADVANCE", "REASSESS"] },
+    "feedbackUk": { "type": "string", "description": "2–4 sentences to the student, Ukrainian, no grade or points" }
+  }
+}

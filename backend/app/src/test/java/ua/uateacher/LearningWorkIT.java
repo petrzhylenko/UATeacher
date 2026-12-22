@@ -72,6 +72,9 @@ class LearningWorkIT {
 
     FakeLlmProvider fake;
     final List<LlmProvider.Request> generationCalls = new CopyOnWriteArrayList<>();
+    final List<LlmProvider.Request> evaluationCalls = new CopyOnWriteArrayList<>();
+    volatile Function<LlmProvider.Request, LlmProvider.Response> generationResponder;
+    volatile Function<LlmProvider.Request, LlmProvider.Response> evaluationResponder = r -> FakeLlmProvider.text("{}");
 
     UUID student;
     UUID enrollment;
@@ -324,11 +327,12 @@ class LearningWorkIT {
                 .hasMessageContaining("submitted");
 
         // the parent sees the submitted answers; assessment gets work.task.submitted without personal data
+        awaitStatus(taskId, "DONE"); // graded by code: 3 of 4 items right = 75 ≥ 71
         JsonNode parentView = get("/api/parent/tasks/" + taskId);
-        assertThat(parentView.at("/attempts/0/status").asString()).isEqualTo("SUBMITTED");
+        assertThat(parentView.at("/attempts/0/status").asString()).isEqualTo("EVALUATED");
         assertThat(parentView.at("/attempts/0/responses")).hasSize(3);
         assertThat(parentView.path("history").findValues("reason").stream().map(JsonNode::asString))
-                .containsExactly("CREATED", "SCHEDULED", "STARTED", "SUBMITTED");
+                .containsExactly("CREATED", "SCHEDULED", "STARTED", "SUBMITTED", "EVAL_PASS");
         var m = rabbit.receive(queue, 10_000);
         assertThat(m).isNotNull();
         JsonNode event = JSON.readTree(new String(m.getBody(), java.nio.charset.StandardCharsets.UTF_8));
@@ -341,22 +345,25 @@ class LearningWorkIT {
     @Test
     void evaluationOutcomesMoveTheTaskAndAReEvaluationCanReopenIt() throws Exception {
         String taskId = generatedTask();
-        String first = submitNewAttempt(taskId);
-        evaluated(taskId, first, "FAIL", null);
+        String first = submitNewAttempt(taskId, false); // nothing answered → 0 → FAIL
         awaitStatus(taskId, "REWORK");
         assertThat(failures(taskId)).isEqualTo(1);
 
-        String second = submitNewAttempt(taskId);
+        String second = submitNewAttempt(taskId, true);
         assertThat(studentGet("/api/student/tasks/" + taskId + "/attempts").findValues("attemptNo").stream()
                         .map(JsonNode::asInt))
                 .containsExactly(1, 2);
-        UUID passing = evaluated(taskId, second, "PASS", null);
         awaitStatus(taskId, "DONE");
         assertThat(failures(taskId)).isZero();
+        UUID passing = jdbc.sql(
+                        "select id from assessment.evaluation where task_attempt_id = :a and status = 'COMPLETED'")
+                .param("a", UUID.fromString(second))
+                .query(UUID.class)
+                .single();
         // a stale outcome for the first attempt changes nothing
         evaluated(taskId, first, "FAIL", null);
 
-        // the parent's re-evaluation reopens the task (T2)
+        // a re-evaluation (T2; requested by the parent, S-07.5) reopens the task
         evaluated(taskId, second, "FAIL", passing);
         awaitStatus(taskId, "REWORK");
         assertThat(get("/api/parent/tasks/" + taskId).path("history").findValues("reason").stream()
@@ -368,7 +375,7 @@ class LearningWorkIT {
     void everyThirdConsecutiveFailureBlocksTheTask() throws Exception {
         String taskId = generatedTask();
         for (int i = 1; i <= 3; i++) {
-            evaluated(taskId, submitNewAttempt(taskId), "FAIL", null);
+            submitNewAttempt(taskId, false);
             awaitStatus(taskId, i < 3 ? "REWORK" : "BLOCKED");
         }
         assertThat(jdbc.sql("select blocked_reason from work.learning_task where id = :t")
@@ -379,6 +386,155 @@ class LearningWorkIT {
         assertThat(failures(taskId)).isEqualTo(3);
         assertThat(studentGet("/api/student/tasks/" + taskId).path("allowedActions"))
                 .isEmpty();
+    }
+
+    // ------------------------------------------------------------------ grading (E-07)
+
+    @Test
+    void keyCheckedAnswersAreGradedByCodeWithoutTheModel() throws Exception {
+        String queue = listen("assessment.evaluation.completed");
+        String taskId = generatedTask();
+        String attemptId = submitNewAttempt(taskId, true);
+        awaitStatus(taskId, "DONE");
+        assertThat(evaluationCalls).isEmpty();
+
+        JsonNode result = studentGet("/api/student/attempts/" + attemptId + "/evaluation");
+        assertThat(result.path("status").asString()).isEqualTo("COMPLETED");
+        assertThat(result.path("totalScore").asDouble()).isEqualTo(75.0);
+        assertThat(result.path("grade12").asInt()).isEqualTo(8);
+        assertThat(result.path("outcome").asString()).isEqualTo("PASS");
+        assertThat(result.path("recommendedNextAction").asString()).isEqualTo("ADVANCE");
+        assertThat(result.path("explanation").asString()).contains("3 з 4");
+        assertThat(result.path("items").findValues("correct").stream().map(JsonNode::asBoolean))
+                .containsExactly(true, true, true, false);
+        assertThat(result.toString()).doesNotContain("answerKey", "Дерево росте", "justification");
+
+        JsonNode evaluation = get("/api/parent/tasks/" + taskId).at("/attempts/0/evaluation");
+        assertThat(evaluation.path("status").asString()).isEqualTo("COMPLETED");
+        assertThat(evaluation.path("confidence").asDouble()).isEqualTo(1.0);
+        assertThat(evaluation.path("retryable").asBoolean()).isFalse();
+        assertThat(evaluation.at("/criteria/0/code").asString()).isEqualTo("RESULT");
+        assertThat(evaluation.at("/criteria/0/points").asDouble()).isEqualTo(75.0);
+        assertThat(evaluation.at("/criteria/0/source").asString()).isEqualTo("COMPUTED");
+        assertThat(evaluation.path("items").findValues("source").stream().map(JsonNode::asString))
+                .containsExactly("DETERMINISTIC", "DETERMINISTIC", "DETERMINISTIC", "AI");
+
+        JsonNode event = received(queue);
+        assertThat(event.at("/payload/outcome").asString()).isEqualTo("PASS");
+        assertThat(event.at("/payload/grade12").asInt()).isEqualTo(8);
+        assertThat(event.at("/payload/evidenceInputs/0/score").asDouble()).isEqualTo(0.75);
+        assertThat(event.toString()).doesNotContain("Олеся", "Коваль");
+        admin.deleteQueue(queue);
+    }
+
+    @Test
+    void anOpenAnswerIsGradedByTheModelWithVerifiedQuotesAndNoNames() throws Exception {
+        String taskId = generatedTask();
+        answerEvaluation(r -> FakeLlmProvider.text(proposal(2, 0.9, "спільна частина", "UKR.SPELLING", "звати")));
+        String attemptId = submitNewAttempt(taskId, true, "Корінь — це спільна частина слів. Мене звати Олеся.");
+        awaitStatus(taskId, "DONE");
+
+        assertThat(evaluationCalls).hasSize(1);
+        LlmProvider.Request call = evaluationCalls.getFirst();
+        String prompt = FakeLlm.allText(call) + call.featureContext();
+        assertThat(prompt).contains("<student_response", "учень", "Поясни, що таке корінь слова.", "UKR.SPELLING");
+        assertThat(prompt).doesNotContain("Олеся", "Коваль", "лісник");
+
+        JsonNode result = studentGet("/api/student/attempts/" + attemptId + "/evaluation");
+        assertThat(result.path("totalScore").asDouble()).isEqualTo(100.0);
+        assertThat(result.path("grade12").asInt()).isEqualTo(12);
+        assertThat(result.path("explanation").asString()).contains("4 з 4", "Молодець");
+        assertThat(result.at("/errors/0/name").asString()).isEqualTo("Орфографічна помилка");
+        assertThat(result.at("/errors/0/quote").asString()).isEqualTo("звати");
+
+        JsonNode evaluation = get("/api/parent/tasks/" + taskId).at("/attempts/0/evaluation");
+        assertThat(evaluation.path("promptVersion").asString()).isEqualTo("evaluate-answer/v1");
+        assertThat(evaluation.path("rechecked").asBoolean()).isFalse();
+        assertThat(evaluation.at("/items/3/source").asString()).isEqualTo("AI");
+        assertThat(evaluation.at("/items/3/justification").asString()).isEqualTo("Пояснення правильне.");
+        assertThat(evaluation.at("/items/3/evidenceQuotes/0").asString()).isEqualTo("спільна частина");
+        assertThat(evaluation.at("/errors/0/severity").asString()).isEqualTo("MINOR");
+        assertThat(jdbc.sql("select count(*) from assessment.evaluation_error e join assessment.evaluation v"
+                                + " on v.id = e.evaluation_id where v.task_attempt_id = :a")
+                        .param("a", UUID.fromString(attemptId))
+                        .query(Integer.class)
+                        .single())
+                .isEqualTo(1);
+    }
+
+    @Test
+    void invalidProposalsFailTechnicallyAndTheParentCanAskAgain() throws Exception {
+        String queue = listen("assessment.evaluation.inconclusive");
+        String taskId = generatedTask();
+        answerEvaluation(r -> FakeLlmProvider.text(proposal(2, 0.9, "цього немає у відповіді", null, null)));
+        String attemptId = submitNewAttempt(taskId, true, "Корінь — спільна частина.");
+        await().atMost(Duration.ofSeconds(20)).until(() -> "FAILED_TECHNICAL".equals(evaluationStatus(attemptId)));
+        assertThat(evaluationCalls).hasSize(2);
+        assertThat(FakeLlm.allText(evaluationCalls.get(1))).contains("QUOTE_NOT_FOUND");
+        assertThat(received(queue).at("/payload/reason").asString()).isEqualTo("TECHNICAL");
+        assertThat(studentGet("/api/student/tasks/" + taskId).at("/card/status").asString())
+                .isEqualTo("REVIEW");
+        assertThat(studentGet("/api/student/attempts/" + attemptId + "/evaluation")
+                        .path("status")
+                        .asString())
+                .isEqualTo("FAILED_TECHNICAL");
+        JsonNode evaluation = get("/api/parent/tasks/" + taskId).at("/attempts/0/evaluation");
+        assertThat(evaluation.path("failureCode").asString()).isEqualTo("INVALID_OUTPUT");
+        assertThat(evaluation.path("retryable").asBoolean()).isTrue();
+
+        answerEvaluation(r -> FakeLlmProvider.text(proposal(1, 0.9, "спільна частина", null, null)));
+        post("/api/parent/attempts/" + attemptId + "/evaluations", null, HttpStatus.ACCEPTED);
+        awaitStatus(taskId, "DONE"); // 7 of 8 points = 87.5
+        assertThat(get("/api/parent/tasks/" + taskId)
+                        .at("/attempts/0/evaluation/grade12")
+                        .asInt())
+                .isEqualTo(10);
+        assertThat(code(post("/api/parent/attempts/" + attemptId + "/evaluations", null, HttpStatus.CONFLICT)))
+                .isEqualTo("EVALUATION_NOT_RETRYABLE");
+        assertThat(code(post("/api/parent/attempts/" + UUID.randomUUID() + "/evaluations", null, HttpStatus.NOT_FOUND)))
+                .isEqualTo("NOT_FOUND");
+        admin.deleteQueue(queue);
+    }
+
+    @Test
+    void lowConfidenceTriggersAnIndependentRecheck() throws Exception {
+        String taskId = generatedTask();
+        // primary unsure; three recheck samples within 10 points of the total (0.5 of 8 points = 6.25)
+        java.util.concurrent.atomic.AtomicInteger n = new java.util.concurrent.atomic.AtomicInteger();
+        double[] points = {2, 1.5, 2, 2};
+        double[] confidence = {0.5, 0.9, 0.8, 0.85};
+        answerEvaluation(r -> {
+            int i = Math.min(n.getAndIncrement(), 3);
+            return FakeLlmProvider.text(proposal(points[i], confidence[i], "спільна частина", null, null));
+        });
+        String attemptId = submitNewAttempt(taskId, true, "Корінь — спільна частина слів.");
+        awaitStatus(taskId, "DONE");
+        assertThat(evaluationCalls).hasSize(4);
+        assertThat(evaluationCalls.subList(1, 4)).allMatch(c -> "xhigh".equalsIgnoreCase(c.effort()));
+        JsonNode evaluation = get("/api/parent/tasks/" + taskId).at("/attempts/0/evaluation");
+        assertThat(evaluation.path("rechecked").asBoolean()).isTrue();
+        assertThat(evaluation.path("sampleCount").asInt()).isEqualTo(3);
+        assertThat(evaluation.path("sampleSpread").asDouble()).isEqualTo(6.25);
+        assertThat(evaluation.path("confidence").asDouble()).isEqualTo(0.85);
+        assertThat(evaluation.at("/items/3/points").asDouble()).isEqualTo(2.0); // median of 1.5, 2, 2
+
+        // samples that disagree leave the task in REVIEW: inconclusive, the parent can ask again
+        String other = generatedTask();
+        n.set(0);
+        double[] apart = {1, 0, 2, 1};
+        answerEvaluation(r -> {
+            int i = Math.min(n.getAndIncrement(), 3);
+            return FakeLlmProvider.text(proposal(apart[i], 0.5, "спільна частина", null, null));
+        });
+        String second = submitNewAttempt(other, true, "Корінь — спільна частина слів.");
+        await().atMost(Duration.ofSeconds(20)).until(() -> "INCONCLUSIVE".equals(evaluationStatus(second)));
+        assertThat(studentGet("/api/student/tasks/" + other).at("/card/status").asString())
+                .isEqualTo("REVIEW");
+        assertThat(get("/api/parent/tasks/" + other)
+                        .at("/attempts/0/evaluation/retryable")
+                        .asBoolean())
+                .isTrue();
+        assertThat(attemptId).isNotEqualTo(second);
     }
 
     private String generatedTask() throws Exception {
@@ -394,9 +550,24 @@ class LearningWorkIT {
         return done.path("taskId").asString();
     }
 
-    private String submitNewAttempt(String taskId) throws Exception {
+    private String submitNewAttempt(String taskId, boolean answerKeyed) throws Exception {
+        return submitNewAttempt(taskId, answerKeyed, null);
+    }
+
+    /** Starts an attempt; answers the three key-checked items right if asked, and the open question if given. */
+    private String submitNewAttempt(String taskId, boolean answerKeyed, String openAnswer) throws Exception {
         JsonNode attempt = studentPost("/api/student/tasks/" + taskId + "/start", null, HttpStatus.OK);
         String attemptId = attempt.at("/attempt/attemptId").asString();
+        List<String> ids = attempt.path("items").findValues("id").stream()
+                .map(JsonNode::asString)
+                .toList();
+        String base = "/api/student/attempts/" + attemptId + "/responses/";
+        if (answerKeyed) {
+            studentPut(base + ids.get(0), Map.of("selectedOptions", List.of(1)), HttpStatus.OK);
+            studentPut(base + ids.get(1), Map.of("blanks", List.of("ліс")), HttpStatus.OK);
+            studentPut(base + ids.get(2), Map.of("number", 3), HttpStatus.OK);
+        }
+        if (openAnswer != null) studentPut(base + ids.get(3), Map.of("text", openAnswer), HttpStatus.OK);
         studentPost("/api/student/attempts/" + attemptId + "/submit", null, HttpStatus.ACCEPTED);
         return attemptId;
     }
@@ -445,6 +616,65 @@ class LearningWorkIT {
                         .single()));
     }
 
+    private String evaluationStatus(String attemptId) {
+        return jdbc.sql(
+                        "select status from assessment.evaluation where task_attempt_id = :a order by started_at desc limit 1")
+                .param("a", UUID.fromString(attemptId))
+                .query(String.class)
+                .optional()
+                .orElse(null);
+    }
+
+    private String listen(String routingKey) {
+        String queue = "test.grading." + UUID.randomUUID();
+        admin.declareQueue(new Queue(queue, true, false, false));
+        admin.declareBinding(BindingBuilder.bind(new Queue(queue))
+                .to(new TopicExchange(Topology.EVENTS))
+                .with(routingKey));
+        return queue;
+    }
+
+    private JsonNode received(String queue) {
+        var m = rabbit.receive(queue, 20_000);
+        assertThat(m).as("message on " + queue).isNotNull();
+        return JSON.readTree(new String(m.getBody(), java.nio.charset.StandardCharsets.UTF_8));
+    }
+
+    /** An evaluation proposal for the open question Q4 (2 points). */
+    private static String proposal(
+            double points, double confidence, String quote, String errorCode, String errorQuote) {
+        List<Object> errors = errorCode == null
+                ? List.of()
+                : List.of(Map.of(
+                        "itemRef", "Q4",
+                        "code", errorCode,
+                        "quote", errorQuote,
+                        "correction", "звуть",
+                        "explanationUk", "Перевір написання.",
+                        "severity", "MINOR"));
+        return json(Map.of(
+                "items",
+                List.of(Map.of(
+                        "itemRef",
+                        "Q4",
+                        "points",
+                        points,
+                        "justification",
+                        "Пояснення правильне.",
+                        "evidenceQuotes",
+                        List.of(quote))),
+                "errors",
+                errors,
+                "demonstratesUnderstanding",
+                true,
+                "confidence",
+                confidence,
+                "recommendedNextAction",
+                "ADVANCE",
+                "feedbackUk",
+                "Молодець, ти правильно пояснив, що таке корінь."));
+    }
+
     private int failures(String taskId) {
         return jdbc.sql("select consecutive_failures from work.learning_task where id = :t")
                 .param("t", UUID.fromString(taskId))
@@ -461,11 +691,22 @@ class LearningWorkIT {
     // ------------------------------------------------------------------ model answers
 
     private void answerGeneration(Function<LlmProvider.Request, LlmProvider.Response> responder) {
+        generationResponder = responder;
         fake.respondWith(r -> {
-            if (!r.system().startsWith("You write practice tasks")) return FakeLlmProvider.text("{}");
-            generationCalls.add(r);
-            return responder.apply(r);
+            if (r.system().startsWith("You write practice tasks")) {
+                generationCalls.add(r);
+                return generationResponder.apply(r);
+            }
+            if (r.system().startsWith("You are the assessment engine")) {
+                evaluationCalls.add(r);
+                return evaluationResponder.apply(r);
+            }
+            return FakeLlmProvider.text("{}");
         });
+    }
+
+    private void answerEvaluation(Function<LlmProvider.Request, LlmProvider.Response> responder) {
+        evaluationResponder = responder;
     }
 
     private static String validTask(String ref) {
@@ -682,6 +923,9 @@ class LearningWorkIT {
         try {
             for (String sql : List.of(
                     "delete from work.task_generation_request where household_id = :h",
+                    "delete from assessment.evaluation_error where evaluation_id in (select id from assessment.evaluation where household_id = :h)",
+                    "delete from assessment.evaluation_criterion_score where evaluation_id in (select id from assessment.evaluation where household_id = :h)",
+                    "delete from assessment.evaluation where household_id = :h",
                     "delete from work.attempt_item_response where attempt_id in (select id from work.task_attempt where task_id in "
                             + tasks + ")",
                     "delete from work.task_attempt where task_id in " + tasks,
@@ -715,6 +959,8 @@ class LearningWorkIT {
                     .update();
         }
         generationCalls.clear();
+        evaluationCalls.clear();
+        evaluationResponder = r -> FakeLlmProvider.text("{}");
     }
 
     // ------------------------------------------------------------------ http
@@ -763,13 +1009,12 @@ class LearningWorkIT {
     }
 
     private JsonNode post(String uri, Object body, HttpStatus expected) throws Exception {
-        var r = mvc.post()
-                .uri(uri)
-                .contentType(MediaType.APPLICATION_JSON)
-                .content(json(body))
-                .exchange();
+        var req = mvc.post().uri(uri);
+        if (body != null) req = req.contentType(MediaType.APPLICATION_JSON).content(json(body));
+        var r = req.exchange();
         assertThat(r).hasStatus(expected);
-        return JSON.readTree(r.getResponse().getContentAsString());
+        String content = r.getResponse().getContentAsString();
+        return content.isEmpty() ? JSON.missingNode() : JSON.readTree(content);
     }
 
     private static String code(JsonNode problem) {

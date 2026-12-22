@@ -18,4 +18,9 @@ public class Topology {
 
     /** Work's consumer queue of {@link MessageTypes#EVALUATION_COMPLETED}. */
     public static final String WORK_EVALUATION_QUEUE = "work.evaluation-completed";
+
+    /** Assessment's consumer queue of {@link MessageTypes#TASK_SUBMITTED}. */
+    public static final String ASSESSMENT_SUBMITTED_QUEUE = "assessment.task-submitted";
+    /** Queue of {@link MessageTypes#EVALUATION_RUN} jobs. */
+    public static final String EVALUATION_RUN_QUEUE = "assessment.evaluation-run";
 }

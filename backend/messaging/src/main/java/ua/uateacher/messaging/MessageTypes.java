@@ -33,4 +33,8 @@ public class MessageTypes {
     public static final String TASK_SUBMITTED = "work.task.submitted";
     /** Event: an evaluation finished with PASS or FAIL (D-48); work moves the task. */
     public static final String EVALUATION_COMPLETED = "assessment.evaluation.completed";
+    /** Event: an evaluation could not decide (low confidence after recheck, or a technical failure). */
+    public static final String EVALUATION_INCONCLUSIVE = "assessment.evaluation.inconclusive";
+    /** Job: evaluate a submitted attempt again after a failed or inconclusive evaluation. */
+    public static final String EVALUATION_RUN = "assessment.evaluation.run";
 }

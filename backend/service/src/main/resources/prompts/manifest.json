@@ -30,5 +30,13 @@
       "schema": "ai/generated-task.v1.schema.json",
       "sha256": "38563aaf6a795f34da38d099fff1c6ee85f79e83d52c08e7f7a56ab3d8c55073"
     }
+  },
+  "evaluate-answer": {
+    "v1": {
+      "agent": "ASSESSMENT",
+      "purpose": "EVALUATE_ANSWER",
+      "schema": "ai/evaluation-proposal.v1.schema.json",
+      "sha256": "2e2f4498bd8472e776f88089703cf7ef20b76c31f24b9552ba056f737be58902"
+    }
   }
 }

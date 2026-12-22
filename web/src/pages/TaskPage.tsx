@@ -3,6 +3,7 @@ import { Link, useParams } from 'react-router';
 import { call, client, type Schemas } from '../api/client';
 import { ErrorMessage } from '../components/ErrorMessage';
 import { useLoad } from '../components/useLoad';
+import { ParentEvaluation } from './ParentEvaluation';
 
 type Item = Schemas['ParentTaskItemResponse'];
 
@@ -10,7 +11,10 @@ type Item = Schemas['ParentTaskItemResponse'];
 export function TaskPage() {
   const { t } = useTranslation();
   const { id = '' } = useParams();
-  const { data, error } = useLoad(() => call(client.GET('/tasks/{id}', { params: { path: { id } } })), [id]);
+  const { data, error, reload } = useLoad(
+    () => call(client.GET('/tasks/{id}', { params: { path: { id } } })),
+    [id],
+  );
   if (error) return <ErrorMessage error={error} />;
   if (!data) return <p>{t('common.loading')}</p>;
   const { task } = data;
@@ -76,6 +80,12 @@ export function TaskPage() {
                   );
                 })}
               </ol>
+              <ParentEvaluation
+                attemptId={a.attemptId}
+                evaluation={a.evaluation}
+                items={data.items}
+                onRetried={() => void reload()}
+              />
             </section>
           ))}
         </>

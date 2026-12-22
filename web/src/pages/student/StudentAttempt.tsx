@@ -4,6 +4,7 @@ import { Link, useNavigate, useParams } from 'react-router';
 import { call, studentClient, type StudentSchemas } from '../../api/client';
 import { ErrorMessage } from '../../components/ErrorMessage';
 import { useLoad } from '../../components/useLoad';
+import { EvaluationResult } from './EvaluationResult';
 import { ItemPrompt } from './StudentTask';
 
 type Item = StudentSchemas['StudentTaskItem'];
@@ -119,6 +120,7 @@ function AttemptForm({ data }: { data: StudentSchemas['AttemptResponse'] }) {
         {t(`attemptStatus.${data.attempt.status}`, { defaultValue: data.attempt.status })}
       </p>
       <p>{data.instructions}</p>
+      {!draft && <EvaluationResult attemptId={id} items={data.items} />}
       <ol className="items">
         {data.items.map((item) => (
           <li key={item.id} className="item">

@@ -10,9 +10,11 @@ import ua.uateacher.contract.student.model.AttemptSummary;
 import ua.uateacher.contract.student.model.BoardResponse;
 import ua.uateacher.contract.student.model.ItemAnswer;
 import ua.uateacher.contract.student.model.ItemResponseView;
+import ua.uateacher.contract.student.model.StudentEvaluationResponse;
 import ua.uateacher.contract.student.model.StudentTaskResponse;
 import ua.uateacher.contract.student.model.TaskCardResponse;
 import ua.uateacher.service.AttemptService;
+import ua.uateacher.service.EvaluationService;
 import ua.uateacher.service.StudentWorkService;
 
 @RestController
@@ -20,6 +22,7 @@ import ua.uateacher.service.StudentWorkService;
 public class StudentWorkController implements StudentWorkApi {
     private final StudentWorkService work;
     private final AttemptService attempts;
+    private final EvaluationService evaluations;
 
     @Override
     public List<BoardResponse> listBoards() {
@@ -59,5 +62,10 @@ public class StudentWorkController implements StudentWorkApi {
     @Override
     public AttemptSummary submitAttempt(UUID id) {
         return attempts.submit(id);
+    }
+
+    @Override
+    public StudentEvaluationResponse getAttemptEvaluation(UUID id) {
+        return evaluations.forStudent(id);
     }
 }

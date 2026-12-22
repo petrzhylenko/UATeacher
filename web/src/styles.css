@@ -484,3 +484,28 @@ a.button {
   color: #fff;
   text-decoration: none;
 }
+
+/* Grading results (E-07) */
+.evaluation {
+  border: 1px solid #ccd;
+  border-radius: 6px;
+  padding: 0.75rem 1rem;
+  margin: 1rem 0;
+}
+.evaluation.pass {
+  border-color: #2e7d32;
+  background: #f1f8f1;
+}
+.evaluation.fail {
+  border-color: #c77700;
+  background: #fff8ee;
+}
+.item-results li.right {
+  color: #2e7d32;
+}
+.item-results li.wrong {
+  color: #b00020;
+}
+.parent-evaluation .criteria td {
+  padding: 0.15rem 0.75rem 0.15rem 0;
+}
