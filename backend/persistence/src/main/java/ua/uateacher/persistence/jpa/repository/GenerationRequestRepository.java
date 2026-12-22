@@ -25,4 +25,11 @@ public interface GenerationRequestRepository extends JpaRepository<GenerationReq
     List<GenerationRequest> findRecent(UUID householdId, UUID studentId);
 
     List<GenerationRequest> findByStatus(TaskGenerationStatus status);
+
+    /** Whether the student had a generation request for the lesson since the given time (supply guard). */
+    @Query("""
+            select count(r) > 0 from GenerationRequest r
+            where r.studentId = :studentId and r.lessonMaterialId = :lessonId and r.createdAt > :since
+            """)
+    boolean requestedSince(UUID studentId, UUID lessonId, java.time.Instant since);
 }

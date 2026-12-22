@@ -31,6 +31,7 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
+import ua.uateacher.api.listener.PlanningTriggerListener;
 import ua.uateacher.common.domain.Actor;
 import ua.uateacher.common.security.RequestContext;
 import ua.uateacher.integration.llm.FakeLlmProvider;
@@ -76,6 +77,9 @@ class LearningWorkIT {
 
     @Autowired
     KnowledgeService knowledge;
+
+    @Autowired
+    PlanningTriggerListener planningTriggers;
 
     FakeLlmProvider fake;
     final List<LlmProvider.Request> generationCalls = new CopyOnWriteArrayList<>();
@@ -671,6 +675,186 @@ class LearningWorkIT {
         assertThat(projectionRow().get("decaying")).isEqualTo(true);
     }
 
+    // ------------------------------------------------------------------ planner (E-15)
+
+    @Test
+    void thePlannerSchedulesOpenTasksInsideTheWindowAndIsIdempotent() throws Exception {
+        String first = generatedTask();
+        String second = generatedTask();
+        // a BACKLOG task that gets time moves to TO_DO (T-15.2.4)
+        jdbc.sql("update work.learning_task set status = 'BACKLOG' where id = :t")
+                .param("t", UUID.fromString(second))
+                .update();
+
+        JsonNode run = post("/api/parent/students/" + student + "/plan-runs", null, HttpStatus.OK);
+        assertThat(run.path("status").asString()).isEqualTo("COMPLETED");
+        assertThat(run.path("trigger").asString()).isEqualTo("PARENT_COMMAND");
+        assertThat(run.path("itemsCreated").asInt()).isGreaterThanOrEqualTo(2);
+        assertThat(run.path("unscheduledTasks").asInt()).isZero();
+        JsonNode coverage = run.at("/coverage/0");
+        assertThat(coverage.path("totalCompetencies").asInt()).isEqualTo(1);
+        assertThat(coverage.path("notAssessed").asInt()).isEqualTo(1);
+        assertThat(coverage.has("deviation")).isTrue();
+        assertThat(jdbc.sql("select status from work.learning_task where id = :t")
+                        .param("t", UUID.fromString(second))
+                        .query(String.class)
+                        .single())
+                .isEqualTo("TO_DO");
+
+        JsonNode schedule = get("/api/parent/students/" + student + "/schedule");
+        List<JsonNode> work = new ArrayList<>();
+        schedule.path("items").forEach(i -> {
+            if ("TASK_WORK".equals(i.path("itemType").asString())) work.add(i);
+        });
+        assertThat(work).extracting(i -> i.path("taskId").asString()).containsExactlyInAnyOrder(first, second);
+        assertThat(work)
+                .allMatch(i ->
+                        i.path("taskTitle").isString() && i.path("subjectName").isString());
+        Instant previousEnd = Instant.MIN;
+        for (JsonNode i : schedule.path("items")) {
+            Instant start = Instant.parse(i.path("startsAt").asString());
+            Instant end = Instant.parse(i.path("endsAt").asString());
+            var local = start.atZone(java.time.ZoneId.of("Europe/Kyiv")).toLocalTime();
+            var localEnd = end.atZone(java.time.ZoneId.of("Europe/Kyiv")).toLocalTime();
+            assertThat(local).isAfterOrEqualTo(java.time.LocalTime.of(8, 0));
+            assertThat(localEnd).isBeforeOrEqualTo(java.time.LocalTime.of(21, 0));
+            assertThat(start).isAfterOrEqualTo(previousEnd);
+            previousEnd = end;
+        }
+        assertThat(studentGet("/api/student/schedule"))
+                .hasSize(schedule.path("items").size());
+
+        // P3: same inputs → the same run, nothing re-planned
+        JsonNode again = post("/api/parent/students/" + student + "/plan-runs", null, HttpStatus.OK);
+        assertThat(again.path("planRunId").asString())
+                .isEqualTo(run.path("planRunId").asString());
+        assertThat(get("/api/parent/plan-runs/" + run.path("planRunId").asString())
+                        .path("itemsCreated")
+                        .asInt())
+                .isEqualTo(run.path("itemsCreated").asInt());
+    }
+
+    @Test
+    void aMissedItemIsKeptAndItsTaskGetsANewSlot() throws Exception {
+        String taskId = generatedTask();
+        JsonNode run = post("/api/parent/students/" + student + "/plan-runs", null, HttpStatus.OK);
+        // the student did not do yesterday's planned work
+        UUID missed = UUID.randomUUID();
+        Instant yesterday = Instant.now().minus(Duration.ofDays(1));
+        sql(
+                """
+                insert into planning.schedule_item (id, household_id, student_id, item_type, task_id, starts_at, ends_at,
+                    status, created_by_plan_run_id)
+                values (:id, :h, :s, 'TASK_WORK', :t, :from, :to, 'PLANNED', :run)""",
+                Map.of(
+                        "id",
+                        missed,
+                        "h",
+                        H,
+                        "s",
+                        student,
+                        "t",
+                        UUID.fromString(taskId),
+                        "from",
+                        java.sql.Timestamp.from(yesterday),
+                        "to",
+                        java.sql.Timestamp.from(yesterday.plus(Duration.ofMinutes(20))),
+                        "run",
+                        UUID.fromString(run.path("planRunId").asString())));
+
+        JsonNode next = post("/api/parent/students/" + student + "/plan-runs", null, HttpStatus.OK);
+        assertThat(next.path("planRunId").asString())
+                .isNotEqualTo(run.path("planRunId").asString());
+        assertThat(next.path("missedItems").asInt()).isEqualTo(1);
+        assertThat(jdbc.sql("select status from planning.schedule_item where id = :i")
+                        .param("i", missed)
+                        .query(String.class)
+                        .single())
+                .isEqualTo("MISSED");
+        assertThat(jdbc.sql("""
+                        select count(*) from planning.schedule_item
+                        where rescheduled_from_id = :i and status = 'PLANNED' and task_id = :t""")
+                        .param("i", missed)
+                        .param("t", UUID.fromString(taskId))
+                        .query(Integer.class)
+                        .single())
+                .isEqualTo(1);
+        // P2: the past item can be neither moved nor deleted; the earlier run's future items are CANCELLED, not deleted
+        assertThatThrownBy(() -> jdbc.sql(
+                                "update planning.schedule_item set starts_at = starts_at + interval '1 hour' where id = :i")
+                        .param("i", missed)
+                        .update())
+                .hasMessageContaining("P2");
+        assertThat(jdbc.sql(
+                                "select count(*) from planning.schedule_item where created_by_plan_run_id = :r and status = 'CANCELLED'")
+                        .param("r", UUID.fromString(run.path("planRunId").asString()))
+                        .query(Integer.class)
+                        .single())
+                .isGreaterThanOrEqualTo(1);
+    }
+
+    @Test
+    void aGapWithoutATaskGetsARemedialTaskRequestedOnce() throws Exception {
+        answerGeneration(r -> FakeLlmProvider.text(validTask("C1")));
+        for (double score : new double[] {0.1, 0.2}) {
+            var e = evidenceEvent(UUID.randomUUID(), UUID.randomUUID(), null, score, Instant.now());
+            asParent(() -> knowledge.onEvaluationCompleted(e));
+        }
+        assertThat(projectionLevel(competency)).isEqualTo("GAP");
+
+        JsonNode run = post("/api/parent/students/" + student + "/plan-runs", null, HttpStatus.OK);
+        assertThat(run.path("supplyRequested").asInt()).isEqualTo(1);
+        var request = jdbc.sql(
+                        "select id, origin, difficulty, lesson_material_id from work.task_generation_request where student_id = :s")
+                .param("s", student)
+                .query()
+                .singleRow();
+        assertThat(request.get("origin")).isEqualTo("REMEDIAL");
+        assertThat(((Number) request.get("difficulty")).intValue()).isEqualTo(2);
+        assertThat(request.get("lesson_material_id")).isEqualTo(lesson);
+        JsonNode done = awaitFinished(request.get("id").toString());
+        assertThat(done.path("status").asString()).isEqualTo("SUCCEEDED");
+        // the remedial task now covers the gap and comes first; no second request
+        JsonNode next = post("/api/parent/students/" + student + "/plan-runs", null, HttpStatus.OK);
+        assertThat(next.path("supplyRequested").asInt()).isZero();
+        assertThat(jdbc.sql("select count(*) from work.task_generation_request where student_id = :s")
+                        .param("s", student)
+                        .query(Integer.class)
+                        .single())
+                .isEqualTo(1);
+        JsonNode firstWork = null;
+        for (JsonNode i : get("/api/parent/students/" + student + "/schedule").path("items"))
+            if (firstWork == null && "TASK_WORK".equals(i.path("itemType").asString())) firstWork = i;
+        assertThat(firstWork.path("taskId").asString())
+                .isEqualTo(done.path("taskId").asString());
+    }
+
+    @Test
+    void taskEventsTriggerAPlannerRun() throws Exception {
+        planningTriggers.setEnabled(true);
+        try {
+            String taskId = generatedTask();
+            await().atMost(Duration.ofSeconds(20))
+                    .until(() -> jdbc.sql("""
+                            select count(*) from planning.schedule_item
+                            where student_id = :s and task_id = :t and status = 'PLANNED'""")
+                                    .param("s", student)
+                                    .param("t", UUID.fromString(taskId))
+                                    .query(Integer.class)
+                                    .single()
+                            == 1);
+            assertThat(jdbc.sql(
+                                    "select trigger from planning.plan_run where student_id = :s order by started_at limit 1")
+                            .param("s", student)
+                            .query(String.class)
+                            .single())
+                    .isIn("TASK_CREATED", "TASK_STATUS_CHANGED");
+        } finally {
+            planningTriggers.setEnabled(false);
+        }
+        Thread.sleep(500); // let a run started by the last event finish before the cleanup
+    }
+
     // ------------------------------------------------------------------ gating (S-06.5)
 
     @Test
@@ -1264,6 +1448,8 @@ class LearningWorkIT {
         jdbc.sql("alter table work.task_status_history disable trigger task_status_history_append_only")
                 .update();
         jdbc.sql("alter table work.task_item disable trigger task_item_frozen").update();
+        jdbc.sql("alter table planning.schedule_item disable trigger schedule_item_past_frozen")
+                .update();
         jdbc.sql("alter table work.attempt_item_response disable trigger attempt_item_response_draft_only")
                 .update();
         jdbc.sql("alter table knowledge.competency_evidence disable trigger competency_evidence_append_only")
@@ -1273,6 +1459,8 @@ class LearningWorkIT {
                 .update();
         try {
             for (String sql : List.of(
+                    "delete from planning.schedule_item where household_id = :h",
+                    "delete from planning.plan_run where household_id = :h",
                     "delete from work.task_generation_request where household_id = :h",
                     "delete from assessment.evaluation_error where evaluation_id in (select id from assessment.evaluation where household_id = :h)",
                     "delete from assessment.evaluation_criterion_score where evaluation_id in (select id from assessment.evaluation where household_id = :h)",
@@ -1308,6 +1496,8 @@ class LearningWorkIT {
                 jdbc.sql(sql).param("h", H).update();
         } finally {
             jdbc.sql("alter table work.task_status_history enable trigger task_status_history_append_only")
+                    .update();
+            jdbc.sql("alter table planning.schedule_item enable trigger schedule_item_past_frozen")
                     .update();
             jdbc.sql("alter table work.task_item enable trigger task_item_frozen")
                     .update();

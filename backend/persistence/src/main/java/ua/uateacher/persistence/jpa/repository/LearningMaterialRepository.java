@@ -50,6 +50,16 @@ public interface LearningMaterialRepository
 
     Optional<LearningMaterial> findByIdAndHouseholdId(UUID id, UUID householdId);
 
+    /** ACTIVE lessons of a subject linked to a competency, in textbook order (planner task supply, P8). */
+    @Query("""
+            select m from LearningMaterial m join m.competencies c
+            where m.householdId = :householdId and m.subjectId = :subjectId and c.id = :competencyId
+              and m.kind = ua.uateacher.common.domain.MaterialKind.LESSON
+              and m.status = ua.uateacher.common.domain.MaterialStatus.ACTIVE
+            order by m.ordinal
+            """)
+    List<LearningMaterial> lessonsFor(UUID householdId, UUID subjectId, UUID competencyId);
+
     List<LearningMaterial> findByParentMaterialIdOrderByOrdinal(UUID parentMaterialId);
 
     int countByParentMaterialId(UUID parentMaterialId);

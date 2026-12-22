@@ -10,6 +10,7 @@ info:
 servers:
   - url: /api/parent
 tags:
+  - name: Planning
   - name: Knowledge
   - name: Auth
   - name: Documents
@@ -827,6 +828,43 @@ paths:
           content: {application/json: {schema: {$ref: '#/components/schemas/GatingCheckResponse'}}}
         default: {$ref: '#/components/responses/Problem'}
 
+  /students/{id}/plan-runs:
+    parameters: [{$ref: '#/components/parameters/Id'}]
+    post:
+      tags: [Planning]
+      operationId: runPlanner
+      summary: Plan the student's next days now; deterministic and fast, so it answers with the finished run (P3 returns the earlier run when nothing changed)
+      responses:
+        '200':
+          description: The run
+          content: {application/json: {schema: {$ref: '#/components/schemas/PlanRunResponse'}}}
+        default: {$ref: '#/components/responses/Problem'}
+  /plan-runs/{id}:
+    parameters: [{$ref: '#/components/parameters/Id'}]
+    get:
+      tags: [Planning]
+      operationId: getPlanRun
+      summary: A planner run with its coverage
+      responses:
+        '200':
+          description: OK
+          content: {application/json: {schema: {$ref: '#/components/schemas/PlanRunResponse'}}}
+        default: {$ref: '#/components/responses/Problem'}
+  /students/{id}/schedule:
+    parameters: [{$ref: '#/components/parameters/Id'}]
+    get:
+      tags: [Planning]
+      operationId: getSchedule
+      summary: The student's schedule items in a date range (cancelled ones left out) and the latest run
+      parameters:
+        - {name: from, in: query, required: false, schema: {type: string, format: date}, description: 'Default: today (Europe/Kyiv)'}
+        - {name: to, in: query, required: false, schema: {type: string, format: date}, description: 'Inclusive; default: from + 6 days'}
+      responses:
+        '200':
+          description: OK
+          content: {application/json: {schema: {$ref: '#/components/schemas/ScheduleResponse'}}}
+        default: {$ref: '#/components/responses/Problem'}
+
 components:
   parameters:
     Id: {name: id, in: path, required: true, schema: {type: string, format: uuid}}
@@ -850,6 +888,77 @@ components:
       content: {application/problem+json: {schema: {$ref: '#/components/schemas/Problem'}}}
 
   schemas:
+    PlanTrigger:
+      type: string
+      enum: [MASTERY_CHANGED, GAP_DETECTED, COMPETENCY_DECAYING, TASK_CREATED, TASK_STATUS_CHANGED, PARENT_COMMAND, NIGHTLY]
+    PlanRunStatus:
+      type: string
+      enum: [RUNNING, COMPLETED, FAILED]
+    ScheduleItemType:
+      type: string
+      enum: [LESSON, TASK_WORK, ASSESSMENT, READING, REVIEW, BREAK]
+    ScheduleItemStatus:
+      type: string
+      enum: [PLANNED, IN_PROGRESS, COMPLETED, MISSED, RESCHEDULED, CANCELLED]
+    ScheduleItemResponse:
+      type: object
+      required: [itemId, itemType, status, startsAt, endsAt, lockedByParent]
+      properties:
+        itemId: {type: string, format: uuid}
+        itemType: {$ref: '#/components/schemas/ScheduleItemType'}
+        status: {$ref: '#/components/schemas/ScheduleItemStatus'}
+        startsAt: {type: string, format: date-time}
+        endsAt: {type: string, format: date-time}
+        taskId: {type: string, format: uuid, nullable: true}
+        taskTitle: {type: string, nullable: true}
+        subjectId: {type: string, format: uuid, nullable: true}
+        subjectName: {type: string, nullable: true}
+        rescheduledFromId: {type: string, format: uuid, nullable: true}
+        lockedByParent: {type: boolean}
+    CoverageResponse:
+      type: object
+      description: Program coverage of one enrollment (ARCH-01 §9 P5)
+      required: [enrollmentId, subjectId, subjectName, totalCompetencies, proficient, mastered, gaps, notAssessed, yearProgress, coverageProgress, weeksLeft, deviation]
+      properties:
+        enrollmentId: {type: string, format: uuid}
+        subjectId: {type: string, format: uuid}
+        subjectName: {type: string}
+        totalCompetencies: {type: integer}
+        proficient: {type: integer, description: PROFICIENT or MASTERED}
+        mastered: {type: integer}
+        gaps: {type: integer}
+        notAssessed: {type: integer}
+        yearProgress: {type: number, description: Share of the academic year already passed}
+        coverageProgress: {type: number, description: Share of competencies at PROFICIENT or above}
+        weeksLeft: {type: integer}
+        deviation: {type: boolean, description: Coverage lags the year by more than 20 points}
+    PlanRunResponse:
+      type: object
+      required: [planRunId, studentId, trigger, status, horizonFrom, horizonTo, startedAt, itemsCreated, unscheduledTasks, missedItems, supplyRequested, coverage]
+      properties:
+        planRunId: {type: string, format: uuid}
+        studentId: {type: string, format: uuid}
+        trigger: {$ref: '#/components/schemas/PlanTrigger'}
+        status: {$ref: '#/components/schemas/PlanRunStatus'}
+        horizonFrom: {type: string, format: date-time}
+        horizonTo: {type: string, format: date-time}
+        startedAt: {type: string, format: date-time}
+        finishedAt: {type: string, format: date-time, nullable: true}
+        itemsCreated: {type: integer}
+        unscheduledTasks: {type: integer, description: Open tasks that found no time in the horizon}
+        missedItems: {type: integer, description: Past items marked MISSED by this run}
+        supplyRequested: {type: integer, description: Tasks requested from the teacher agent for gaps and reviews (P8)}
+        coverage:
+          type: array
+          items: {$ref: '#/components/schemas/CoverageResponse'}
+    ScheduleResponse:
+      type: object
+      required: [items]
+      properties:
+        latestRun: {$ref: '#/components/schemas/PlanRunResponse'}
+        items:
+          type: array
+          items: {$ref: '#/components/schemas/ScheduleItemResponse'}
     GatingOverrideRequest:
       type: object
       required: [competencyId, reason]

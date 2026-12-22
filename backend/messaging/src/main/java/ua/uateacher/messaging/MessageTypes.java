@@ -46,4 +46,8 @@ public class MessageTypes {
     public static final String COMPETENCY_DECAYING = "knowledge.competency.decaying";
     /** The parent unblocked a competency despite unmet prerequisites (Q-A2). */
     public static final String GATING_OVERRIDE_CREATED = "knowledge.gatingOverride.created";
+    /** A planner run produced a plan (ARCH-07). */
+    public static final String PLAN_GENERATED = "planning.plan.generated";
+    /** The student's schedule changed on the given dates. */
+    public static final String SCHEDULE_UPDATED = "planning.schedule.updated";
 }

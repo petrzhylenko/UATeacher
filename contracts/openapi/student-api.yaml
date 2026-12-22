@@ -8,6 +8,7 @@ info:
 servers:
   - url: /api/student
 tags:
+  - name: StudentPlanning
   - name: StudentKnowledge
   - name: StudentAuth
   - name: Student
@@ -182,6 +183,22 @@ paths:
           content: {application/json: {schema: {$ref: '#/components/schemas/CompetencyMasteryResponse'}}}
         default: {$ref: '#/components/responses/Problem'}
 
+  /schedule:
+    get:
+      tags: [StudentPlanning]
+      operationId: getMySchedule
+      summary: The student's own schedule in a date range
+      parameters:
+        - {name: from, in: query, required: false, schema: {type: string, format: date}, description: 'Default: today (Europe/Kyiv)'}
+        - {name: to, in: query, required: false, schema: {type: string, format: date}, description: 'Inclusive; default: from + 6 days'}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {type: array, items: {$ref: '#/components/schemas/ScheduleItemResponse'}}
+        default: {$ref: '#/components/responses/Problem'}
+
 components:
   parameters:
     Id: {name: id, in: path, required: true, schema: {type: string, format: uuid}}
@@ -191,6 +208,33 @@ components:
       content: {application/problem+json: {schema: {$ref: '#/components/schemas/Problem'}}}
 
   schemas:
+    PlanTrigger:
+      type: string
+      enum: [MASTERY_CHANGED, GAP_DETECTED, COMPETENCY_DECAYING, TASK_CREATED, TASK_STATUS_CHANGED, PARENT_COMMAND, NIGHTLY]
+    PlanRunStatus:
+      type: string
+      enum: [RUNNING, COMPLETED, FAILED]
+    ScheduleItemType:
+      type: string
+      enum: [LESSON, TASK_WORK, ASSESSMENT, READING, REVIEW, BREAK]
+    ScheduleItemStatus:
+      type: string
+      enum: [PLANNED, IN_PROGRESS, COMPLETED, MISSED, RESCHEDULED, CANCELLED]
+    ScheduleItemResponse:
+      type: object
+      required: [itemId, itemType, status, startsAt, endsAt, lockedByParent]
+      properties:
+        itemId: {type: string, format: uuid}
+        itemType: {$ref: '#/components/schemas/ScheduleItemType'}
+        status: {$ref: '#/components/schemas/ScheduleItemStatus'}
+        startsAt: {type: string, format: date-time}
+        endsAt: {type: string, format: date-time}
+        taskId: {type: string, format: uuid, nullable: true}
+        taskTitle: {type: string, nullable: true}
+        subjectId: {type: string, format: uuid, nullable: true}
+        subjectName: {type: string, nullable: true}
+        rescheduledFromId: {type: string, format: uuid, nullable: true}
+        lockedByParent: {type: boolean}
     MasteryLevel:
       type: string
       enum: [NOT_ASSESSED, GAP, DEVELOPING, PROFICIENT, MASTERED]

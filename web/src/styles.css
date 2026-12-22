@@ -578,3 +578,29 @@ a.button {
   text-decoration: line-through;
   color: #777;
 }
+
+/* Planner (E-15) */
+.schedule ul {
+  list-style: none;
+  padding-left: 0;
+}
+.schedule li {
+  padding: 0.2rem 0;
+}
+.schedule .time {
+  display: inline-block;
+  min-width: 7rem;
+  font-variant-numeric: tabular-nums;
+}
+.schedule .item-BREAK {
+  color: #777;
+}
+.schedule .status-MISSED {
+  color: #b00020;
+}
+.schedule .status-COMPLETED {
+  color: #2e7d32;
+}
+.coverage tr.deviation td {
+  background: #fff8ee;
+}
