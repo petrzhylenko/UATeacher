@@ -37,6 +37,10 @@ public class MessageTypes {
     public static final String EVALUATION_INCONCLUSIVE = "assessment.evaluation.inconclusive";
     /** Job: evaluate a submitted attempt again after a failed or inconclusive evaluation. */
     public static final String EVALUATION_RUN = "assessment.evaluation.run";
+    /** Job: write the next item of a diagnostic session (S-07.6). */
+    public static final String DIAGNOSTIC_ITEM_GENERATE = "assessment.diagnosticItem.generate";
+
+    public static final String DIAGNOSTIC_COMPLETED = "assessment.diagnostic.completed";
 
     /** A competency's mastery level changed (ARCH-07). */
     public static final String MASTERY_CHANGED = "knowledge.mastery.changed";

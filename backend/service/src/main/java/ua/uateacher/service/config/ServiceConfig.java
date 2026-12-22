@@ -4,8 +4,14 @@ import org.springframework.boot.context.properties.EnableConfigurationProperties
 import org.springframework.context.annotation.Configuration;
 import ua.uateacher.service.config.properties.AuthProperties;
 import ua.uateacher.service.config.properties.ContentProperties;
+import ua.uateacher.service.config.properties.DiagnosticProperties;
 import ua.uateacher.service.config.properties.PlanningProperties;
 
 @Configuration(proxyBeanMethods = false)
-@EnableConfigurationProperties({ContentProperties.class, AuthProperties.class, PlanningProperties.class})
+@EnableConfigurationProperties({
+    ContentProperties.class,
+    AuthProperties.class,
+    PlanningProperties.class,
+    DiagnosticProperties.class
+})
 class ServiceConfig {}

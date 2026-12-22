@@ -10,6 +10,7 @@ info:
 servers:
   - url: /api/parent
 tags:
+  - name: Diagnostics
   - name: Planning
   - name: Knowledge
   - name: Auth
@@ -865,6 +866,31 @@ paths:
           content: {application/json: {schema: {$ref: '#/components/schemas/ScheduleResponse'}}}
         default: {$ref: '#/components/responses/Problem'}
 
+  /students/{id}/diagnostics:
+    parameters: [{$ref: '#/components/parameters/Id'}]
+    get:
+      tags: [Diagnostics]
+      operationId: listDiagnostics
+      summary: The student's diagnostic sessions, newest first, with the result per competency
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {type: array, items: {$ref: '#/components/schemas/DiagnosticSessionResponse'}}
+        default: {$ref: '#/components/responses/Problem'}
+    post:
+      tags: [Diagnostics]
+      operationId: startDiagnostic
+      summary: Start or restart the diagnostic of an active enrollment; an open session of that enrollment is abandoned (its answers stay as evidence)
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/StartDiagnosticRequest'}}}
+      responses:
+        '201':
+          description: Started
+          content: {application/json: {schema: {$ref: '#/components/schemas/DiagnosticSessionResponse'}}}
+        default: {$ref: '#/components/responses/Problem'}
 components:
   parameters:
     Id: {name: id, in: path, required: true, schema: {type: string, format: uuid}}
@@ -888,6 +914,46 @@ components:
       content: {application/problem+json: {schema: {$ref: '#/components/schemas/Problem'}}}
 
   schemas:
+    DiagnosticStatus:
+      type: string
+      enum: [IN_PROGRESS, COMPLETED, ABANDONED]
+    DiagnosticVerdict:
+      type: string
+      description: OPEN until two consistent results (or the majority of three) settle the competency
+      enum: [OPEN, PASSED, FAILED]
+    StartDiagnosticRequest:
+      type: object
+      required: [enrollmentId]
+      properties:
+        enrollmentId: {type: string, format: uuid}
+    DiagnosticCompetencyResult:
+      type: object
+      required: [competencyId, code, statement, results, verdict]
+      properties:
+        competencyId: {type: string, format: uuid}
+        code: {type: string}
+        statement: {type: string}
+        results: {type: array, items: {type: boolean}, description: 'Pass or fail of each item asked, in order'}
+        verdict: {$ref: '#/components/schemas/DiagnosticVerdict'}
+    DiagnosticSessionResponse:
+      type: object
+      required: [sessionId, enrollmentId, subjectName, status, itemBudget, itemsAnswered, itemsPassed, startedAt, generating, competencies]
+      properties:
+        sessionId: {type: string, format: uuid}
+        enrollmentId: {type: string, format: uuid}
+        subjectName: {type: string}
+        status: {$ref: '#/components/schemas/DiagnosticStatus'}
+        itemBudget: {type: integer}
+        itemsAnswered: {type: integer}
+        itemsPassed: {type: integer}
+        startedAt: {type: string, format: date-time}
+        completedAt: {type: string, format: date-time, nullable: true}
+        generating: {type: boolean, description: The next question is being written}
+        failureCode: {type: string, nullable: true, description: 'The last question could not be written (e.g. AI_UNAVAILABLE); the student can retry'}
+        competencies:
+          type: array
+          description: Competencies asked about, in the order first asked
+          items: {$ref: '#/components/schemas/DiagnosticCompetencyResult'}
     PlanTrigger:
       type: string
       enum: [MASTERY_CHANGED, GAP_DETECTED, COMPETENCY_DECAYING, TASK_CREATED, TASK_STATUS_CHANGED, PARENT_COMMAND, NIGHTLY]

@@ -152,7 +152,7 @@ function AttemptForm({ data }: { data: StudentSchemas['AttemptResponse'] }) {
   );
 }
 
-function AnswerInput({
+export function AnswerInput({
   item,
   answer,
   disabled,

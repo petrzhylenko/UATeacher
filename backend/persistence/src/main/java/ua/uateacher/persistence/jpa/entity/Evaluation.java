@@ -26,7 +26,7 @@ import ua.uateacher.common.domain.EvaluationStatus;
 import ua.uateacher.common.domain.NextAction;
 import ua.uateacher.persistence.jpa.converter.JsonNodeConverter;
 
-/** One evaluation of a task attempt (ARCH-01 §6.1); superseded, never edited once COMPLETED (D-04). */
+/** One evaluation of a task attempt or a diagnostic item (ARCH-01 §6.1); superseded, never edited once COMPLETED (D-04). */
 @Entity
 @Table(schema = "assessment", name = "evaluation")
 @Getter
@@ -42,6 +42,7 @@ public class Evaluation {
     private UUID studentId;
     private String subjectKind;
     private UUID taskAttemptId;
+    private UUID diagnosticItemId;
 
     @Enumerated(EnumType.STRING)
     private EvaluationKind kind;

@@ -14,7 +14,7 @@ val domainEnums = listOf(
     "AvailabilityKind", "EnrollmentStatus", "TaskStatus", "TaskType", "TaskMode", "TaskOrigin", "ItemType",
     "CheckMode", "TaskGenerationStatus", "AttemptStatus", "EvaluationStatus", "EvaluationKind", "EvaluationOutcome",
     "NextAction", "ScoringMode", "ErrorSeverity", "MasteryLevel", "EvidenceSource", "EvidenceStatus",
-    "MasteryChangeCause", "PlanTrigger", "PlanRunStatus", "ScheduleItemType", "ScheduleItemStatus",
+    "MasteryChangeCause", "PlanTrigger", "PlanRunStatus", "ScheduleItemType", "ScheduleItemStatus", "DiagnosticStatus",
 )
 
 dependencies {

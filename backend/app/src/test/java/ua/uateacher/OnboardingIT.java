@@ -1,7 +1,9 @@
 package ua.uateacher;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.awaitility.Awaitility.await;
 
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -54,6 +56,7 @@ class OnboardingIT {
     void removeStudent() {
         String students = "(select id from profile.student where household_id = :h)";
         for (String sql : List.of(
+                "delete from assessment.diagnostic_session where household_id = :h",
                 "delete from curriculum.enrollment where household_id = :h",
                 "delete from profile.consent where student_id in " + students,
                 "delete from profile.availability_window where student_id in " + students,
@@ -210,6 +213,15 @@ class OnboardingIT {
                         "curriculum.enrollment.changed:STARTED",
                         "curriculum.enrollment.changed:PENDING_CREATED");
         admin.deleteQueue(queue);
+
+        // the started enrollment opens its diagnostic (D-73, S-07.6); the pending one waits for its curriculum
+        await().atMost(Duration.ofSeconds(20))
+                .until(() -> jdbc.sql(
+                                        "select count(*) from assessment.diagnostic_session where household_id = :h and status = 'IN_PROGRESS'")
+                                .param("h", HOUSEHOLD)
+                                .query(Integer.class)
+                                .single()
+                        == 1);
     }
 
     @Test

@@ -41,16 +41,51 @@ public class EvaluationEventProducer {
             BigDecimal totalScore,
             int grade12,
             UUID supersedesEvaluationId,
-            List<EvidenceInput> evidenceInputs) {}
+            List<EvidenceInput> evidenceInputs,
+            String purpose,
+            UUID diagnosticSessionId) {
+        /** A task attempt's evaluation. */
+        public Completed(
+                UUID evaluationId,
+                int aggregateVersion,
+                UUID studentId,
+                UUID taskId,
+                UUID attemptId,
+                String outcome,
+                BigDecimal totalScore,
+                int grade12,
+                UUID supersedesEvaluationId,
+                List<EvidenceInput> evidenceInputs) {
+            this(
+                    evaluationId,
+                    aggregateVersion,
+                    studentId,
+                    taskId,
+                    attemptId,
+                    outcome,
+                    totalScore,
+                    grade12,
+                    supersedesEvaluationId,
+                    evidenceInputs,
+                    "TASK",
+                    null);
+        }
+    }
 
-    /** {@code assessment.evaluation.completed}: work moves the task, knowledge appends evidence. */
+    /**
+     * {@code assessment.evaluation.completed}: work moves the task (purpose TASK), knowledge appends evidence (DIAGNOSTIC
+     * evidence for a diagnostic item).
+     */
     public void completed(Completed c) {
         Map<String, Object> payload = new HashMap<>();
         payload.put("evaluationId", c.evaluationId().toString());
         payload.put("studentId", c.studentId().toString());
-        payload.put("purpose", "TASK");
-        payload.put("taskId", c.taskId().toString());
-        payload.put("attemptId", c.attemptId().toString());
+        payload.put("purpose", c.purpose());
+        if (Objects.nonNull(c.taskId())) payload.put("taskId", c.taskId().toString());
+        if (Objects.nonNull(c.attemptId()))
+            payload.put("attemptId", c.attemptId().toString());
+        if (Objects.nonNull(c.diagnosticSessionId()))
+            payload.put("diagnosticSessionId", c.diagnosticSessionId().toString());
         payload.put("outcome", c.outcome());
         payload.put("totalScore", c.totalScore());
         payload.put("grade12", c.grade12());

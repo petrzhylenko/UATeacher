@@ -65,7 +65,17 @@ public class AmqpTopologyConfig {
     Declarables assessmentQueues() {
         Queue submitted = consumerQueue(Topology.ASSESSMENT_SUBMITTED_QUEUE);
         Queue run = consumerQueue(Topology.EVALUATION_RUN_QUEUE);
+        Queue diagnostic = consumerQueue(Topology.DIAGNOSTIC_GENERATE_QUEUE);
+        Queue enrollment = consumerQueue(Topology.ASSESSMENT_ENROLLMENT_QUEUE);
         return new Declarables(
+                diagnostic,
+                BindingBuilder.bind(diagnostic)
+                        .to(new TopicExchange(Topology.JOBS, true, false))
+                        .with(MessageTypes.DIAGNOSTIC_ITEM_GENERATE),
+                enrollment,
+                BindingBuilder.bind(enrollment)
+                        .to(new TopicExchange(Topology.EVENTS, true, false))
+                        .with(MessageTypes.ENROLLMENT_CHANGED),
                 submitted,
                 BindingBuilder.bind(submitted)
                         .to(new TopicExchange(Topology.EVENTS, true, false))

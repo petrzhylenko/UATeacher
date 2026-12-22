@@ -72,6 +72,7 @@ public enum ErrorCode {
     GATING_OVERRIDE_REVOKED(CONFLICT, "This override was already revoked"),
 
     // admin
+    DIAGNOSTIC_NOTHING_TO_ASSESS(CONFLICT, "The enrollment has no active competencies to assess"),
     DEAD_LETTER_RESOLVED(CONFLICT, "Dead letter %s is already resolved");
 
     private final HttpStatus status;
