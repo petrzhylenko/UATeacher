@@ -86,6 +86,9 @@ class LearningWorkIT {
     final List<LlmProvider.Request> evaluationCalls = new CopyOnWriteArrayList<>();
     volatile Function<LlmProvider.Request, LlmProvider.Response> generationResponder;
     volatile Function<LlmProvider.Request, LlmProvider.Response> evaluationResponder = r -> FakeLlmProvider.text("{}");
+    final List<LlmProvider.Request> diagnosticCalls = new CopyOnWriteArrayList<>();
+    volatile Function<LlmProvider.Request, LlmProvider.Response> diagnosticResponder =
+            r -> FakeLlmProvider.text(diagnosticItem());
 
     UUID student;
     UUID enrollment;
@@ -675,6 +678,170 @@ class LearningWorkIT {
         assertThat(projectionRow().get("decaying")).isEqualTo(true);
     }
 
+    // ------------------------------------------------------------------ diagnostic (S-07.6)
+
+    /** A key-checked diagnostic question: option 0 is right. */
+    private static String diagnosticItem() {
+        return """
+                {"item": {"type": "SINGLE_CHOICE", "text": "Яке слово спільнокореневе до слова «ліс»?",
+                  "options": ["лісовий", "лиса", "ліжко"], "correctOptions": [0], "blankAnswers": [],
+                  "numericAnswer": null, "tolerance": 0}}""";
+    }
+
+    private JsonNode awaitDiagnosticItem() {
+        await().atMost(Duration.ofSeconds(20))
+                .until(() -> studentGet("/api/student/diagnostics/current")
+                        .at("/session/item")
+                        .isObject());
+        try {
+            return studentGet("/api/student/diagnostics/current").path("session");
+        } catch (Exception e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    private JsonNode answerDiagnostic(JsonNode session, int option) throws Exception {
+        return studentPost(
+                "/api/student/diagnostics/" + session.path("sessionId").asString() + "/items/"
+                        + session.at("/item/id").asString() + "/answer",
+                Map.of("answer", Map.of("selectedOptions", List.of(option))),
+                HttpStatus.OK);
+    }
+
+    @Test
+    void theDiagnosticProbesDownOnFailureAndBecomesEvidence() throws Exception {
+        answerGeneration(r -> FakeLlmProvider.text("{}"));
+        UUID prerequisite = competency("UKR-2-04", "Розрізняє корінь і закінчення", UUID.randomUUID());
+        requires(competency, prerequisite);
+
+        JsonNode started = post(
+                "/api/parent/students/" + student + "/diagnostics",
+                Map.of("enrollmentId", enrollment),
+                HttpStatus.CREATED);
+        assertThat(started.path("status").asString()).isEqualTo("IN_PROGRESS");
+        assertThat(started.path("itemBudget").asInt()).isEqualTo(12);
+
+        // step 1: the self-report offers the grade's topics and only chooses where to start
+        JsonNode session = studentGet("/api/student/diagnostics/current").path("session");
+        assertThat(session.path("needsSelfReport").asBoolean()).isTrue();
+        assertThat(session.path("topics").findValues("title").stream().map(JsonNode::asString))
+                .containsExactly("Будова слова");
+        String id = session.path("sessionId").asString();
+        session = studentPost(
+                "/api/student/diagnostics/" + id + "/self-report",
+                Map.of("nodeIds", List.of(fixtureNode)),
+                HttpStatus.OK);
+        assertThat(session.path("needsSelfReport").asBoolean()).isFalse();
+        assertThat(session.path("generating").asBoolean()).isTrue();
+
+        // the grade-level competency first, at middle difficulty; no names and no keys reach the student or the model
+        session = awaitDiagnosticItem();
+        assertThat(session.at("/item/options").size()).isEqualTo(3);
+        assertThat(session.path("item").has("correctOptions")).isFalse();
+        assertThat(session.path("item").toString()).doesNotContain("correct", "answerKey");
+        LlmProvider.Request first = diagnosticCalls.getFirst();
+        assertThat(first.featureContext()).contains("[UKR-3-07]", "Складність: 3 з 5", "Клас: 3");
+        String content = FakeLlm.allText(first);
+        assertThat(content).contains("<lesson_material kind=\"LESSON\"");
+        assertThat(content + first.featureContext()).doesNotContain("Олеся", "Коваль");
+
+        // two wrong answers settle it as failed: the REQUIRED prerequisite is probed next, one step easier
+        answerDiagnostic(session, 1);
+        session = awaitDiagnosticItem();
+        assertThat(FakeLlm.allText(diagnosticCalls.get(1))).contains("Уже поставлені питання", "спільнокореневе");
+        answerDiagnostic(session, 2);
+        session = awaitDiagnosticItem();
+        assertThat(diagnosticCalls.getLast().featureContext()).contains("[UKR-2-04]", "Складність: 2 з 5");
+        answerDiagnostic(session, 0);
+        session = awaitDiagnosticItem();
+        JsonNode done = answerDiagnostic(session, 0);
+        assertThat(done.path("status").asString()).isEqualTo("COMPLETED");
+        assertThat(done.path("itemsAnswered").asInt()).isEqualTo(4);
+        assertThat(studentGet("/api/student/diagnostics/current").has("session"))
+                .isFalse();
+
+        // the parent sees the result per competency
+        JsonNode result =
+                get("/api/parent/students/" + student + "/diagnostics").path(0);
+        assertThat(result.path("status").asString()).isEqualTo("COMPLETED");
+        assertThat(result.path("itemsPassed").asInt()).isEqualTo(2);
+        assertThat(result.at("/competencies/0/code").asString()).isEqualTo("UKR-3-07");
+        assertThat(result.at("/competencies/0/verdict").asString()).isEqualTo("FAILED");
+        assertThat(result.at("/competencies/1/code").asString()).isEqualTo("UKR-2-04");
+        assertThat(result.at("/competencies/1/verdict").asString()).isEqualTo("PASSED");
+
+        // every answer is an evaluation of its item and DIAGNOSTIC evidence on the knowledge map
+        assertThat(jdbc.sql(
+                                "select count(*) from assessment.evaluation where household_id = :h and subject_kind = 'DIAGNOSTIC_ITEM' and status = 'COMPLETED'")
+                        .param("h", H)
+                        .query(Integer.class)
+                        .single())
+                .isEqualTo(4);
+        await().atMost(Duration.ofSeconds(20))
+                .until(() -> jdbc.sql(
+                                        "select count(*) from knowledge.competency_evidence where household_id = :h and source_type = 'DIAGNOSTIC'")
+                                .param("h", H)
+                                .query(Integer.class)
+                                .single()
+                        == 4);
+        await().atMost(Duration.ofSeconds(20)).until(() -> "GAP".equals(projectionLevel(competency)));
+        assertThat(projectionLevel(prerequisite)).isNotIn(null, "NOT_ASSESSED", "GAP");
+    }
+
+    @Test
+    void aFailedQuestionCanBeRetriedAndARestartAbandonsTheOpenSession() throws Exception {
+        diagnosticResponder = r -> FakeLlmProvider.text("{}");
+        answerGeneration(r -> FakeLlmProvider.text("{}"));
+        String id = post(
+                        "/api/parent/students/" + student + "/diagnostics",
+                        Map.of("enrollmentId", enrollment),
+                        HttpStatus.CREATED)
+                .path("sessionId")
+                .asString();
+        studentPost("/api/student/diagnostics/" + id + "/self-report", Map.of("nodeIds", List.of()), HttpStatus.OK);
+        await().atMost(Duration.ofSeconds(20))
+                .until(() -> studentGet("/api/student/diagnostics/current")
+                        .at("/session/failed")
+                        .asBoolean());
+        assertThat(get("/api/parent/students/" + student + "/diagnostics")
+                        .at("/0/failureCode")
+                        .asString())
+                .isEqualTo("GENERATION_INVALID");
+
+        diagnosticResponder = r -> FakeLlmProvider.text(diagnosticItem());
+        studentPost("/api/student/diagnostics/" + id + "/resume", null, HttpStatus.OK);
+        JsonNode session = awaitDiagnosticItem();
+        assertThat(session.path("failed").asBoolean()).isFalse();
+        // an empty answer is refused, a second self-report too
+        studentPost(
+                "/api/student/diagnostics/" + id + "/items/"
+                        + session.at("/item/id").asString() + "/answer",
+                Map.of("answer", Map.of()),
+                HttpStatus.BAD_REQUEST);
+        studentPost(
+                "/api/student/diagnostics/" + id + "/self-report", Map.of("nodeIds", List.of()), HttpStatus.CONFLICT);
+
+        // the parent restarts: the open session is abandoned and can no longer be answered
+        String second = post(
+                        "/api/parent/students/" + student + "/diagnostics",
+                        Map.of("enrollmentId", enrollment),
+                        HttpStatus.CREATED)
+                .path("sessionId")
+                .asString();
+        JsonNode list = get("/api/parent/students/" + student + "/diagnostics");
+        assertThat(list.findValues("status").stream().map(JsonNode::asString))
+                .containsExactly("IN_PROGRESS", "ABANDONED");
+        assertThat(studentGet("/api/student/diagnostics/current")
+                        .at("/session/sessionId")
+                        .asString())
+                .isEqualTo(second);
+        studentPost(
+                "/api/student/diagnostics/" + id + "/items/"
+                        + session.at("/item/id").asString() + "/answer",
+                Map.of("answer", Map.of("selectedOptions", List.of(0))),
+                HttpStatus.CONFLICT);
+    }
+
     // ------------------------------------------------------------------ planner (E-15)
 
     @Test
@@ -1228,6 +1395,10 @@ class LearningWorkIT {
                 evaluationCalls.add(r);
                 return evaluationResponder.apply(r);
             }
+            if (r.system().startsWith("You write diagnostic questions")) {
+                diagnosticCalls.add(r);
+                return diagnosticResponder.apply(r);
+            }
             return FakeLlmProvider.text("{}");
         });
     }
@@ -1465,6 +1636,8 @@ class LearningWorkIT {
                     "delete from assessment.evaluation_error where evaluation_id in (select id from assessment.evaluation where household_id = :h)",
                     "delete from assessment.evaluation_criterion_score where evaluation_id in (select id from assessment.evaluation where household_id = :h)",
                     "delete from assessment.evaluation where household_id = :h",
+                    "delete from assessment.diagnostic_item where session_id in (select id from assessment.diagnostic_session where household_id = :h)",
+                    "delete from assessment.diagnostic_session where household_id = :h",
                     "delete from work.attempt_item_response where attempt_id in (select id from work.task_attempt where task_id in "
                             + tasks + ")",
                     "delete from work.task_attempt where task_id in " + tasks,

@@ -18,3 +18,4 @@ tagged `vX.Y.Z` on `main`.
 - Grading: deterministic checks, AI evaluation of open answers with a confidence recheck, grades on the 12-point scale.
 - Knowledge map: evidence from grades, mastery levels per competency with reasons, fading-skill detection.
 - Prerequisite gating: tasks wait for the skills they build on; the parent can allow a task anyway.
+- Diagnostic assessment: a short adaptive check per subject that maps what the student already knows.

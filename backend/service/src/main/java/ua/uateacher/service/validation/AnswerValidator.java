@@ -26,7 +26,11 @@ public class AnswerValidator {
     private static final JsonMapper JSON = JsonMapper.shared();
 
     public JsonNode normalize(TaskItem item, ItemAnswer a) {
-        ItemType type = item.getItemType();
+        return normalize(item.getItemType(), item.getPrompt(), a);
+    }
+
+    /** The answer shape checked against an item's type and prompt; null when the answer is empty. */
+    public JsonNode normalize(ItemType type, JsonNode prompt, ItemAnswer a) {
         List<Integer> selected = Objects.requireNonNullElse(a.selectedOptions(), List.of());
         List<Integer> order = Objects.requireNonNullElse(a.order(), List.of());
         List<String> blanks = Objects.requireNonNullElse(a.blanks(), List.of());
@@ -38,7 +42,7 @@ public class AnswerValidator {
         throwIfInvalid(type != ItemType.NUMERIC && Objects.nonNull(a.number()), "number", "NOT_FOR_ITEM_TYPE");
         throwIfInvalid(type != ItemType.FREE_TEXT && Objects.nonNull(text), "text", "NOT_FOR_ITEM_TYPE");
 
-        int optionCount = item.getPrompt().path("options").size();
+        int optionCount = prompt.path("options").size();
         ObjectNode out = JSON.createObjectNode();
         switch (type) {
             case SINGLE_CHOICE, MULTI_CHOICE -> {
@@ -64,7 +68,7 @@ public class AnswerValidator {
             }
             case FILL_BLANK -> {
                 if (blanks.stream().allMatch(b -> Objects.isNull(b) || b.isBlank())) return null;
-                throwIfInvalid(blanks.size() != item.getPrompt().path("blanks").asInt(), "blanks", "BLANK_COUNT");
+                throwIfInvalid(blanks.size() != prompt.path("blanks").asInt(), "blanks", "BLANK_COUNT");
                 throwIfInvalid(
                         blanks.stream().anyMatch(b -> Objects.nonNull(b) && b.length() > MAX_BLANK),
                         "blanks",

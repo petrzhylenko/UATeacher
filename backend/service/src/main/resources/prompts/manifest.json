@@ -38,5 +38,13 @@
       "schema": "ai/evaluation-proposal.v1.schema.json",
       "sha256": "2e2f4498bd8472e776f88089703cf7ef20b76c31f24b9552ba056f737be58902"
     }
+  },
+  "generate-diagnostic-item": {
+    "v1": {
+      "agent": "ASSESSMENT",
+      "purpose": "GENERATE_DIAGNOSTIC_ITEM",
+      "schema": "ai/diagnostic-item.v1.schema.json",
+      "sha256": "8e3c7907a5d98f3c187ce9469d2bb78928f0439a2733c6833503f441004f93c4"
+    }
   }
 }

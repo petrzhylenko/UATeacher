@@ -5,6 +5,7 @@ import { ApiError, call, SESSION_LOST, studentClient } from '../../api/client';
 import { ErrorMessage } from '../../components/ErrorMessage';
 import { useLoad } from '../../components/useLoad';
 import { StudentBoard, StudentBoards } from './StudentBoards';
+import { DiagnosticBanner, StudentDiagnostic } from './StudentDiagnostic';
 import { StudentLoginPage } from './StudentLoginPage';
 import { StudentAttempt } from './StudentAttempt';
 import { StudentKnowledge } from './StudentKnowledge';
@@ -49,7 +50,16 @@ export function StudentApp() {
           <Route path="/student/attempts/:id" element={<StudentAttempt />} />
           <Route path="/student/knowledge" element={<StudentKnowledge />} />
           <Route path="/student/schedule" element={<StudentSchedule />} />
-          <Route path="*" element={<StudentBoards emptyText={t('student.noTasksYet')} />} />
+          <Route path="/student/diagnostic" element={<StudentDiagnostic />} />
+          <Route
+            path="*"
+            element={
+              <>
+                <DiagnosticBanner />
+                <StudentBoards emptyText={t('student.noTasksYet')} />
+              </>
+            }
+          />
         </Routes>
       </main>
     </div>

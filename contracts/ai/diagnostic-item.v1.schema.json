@@ -1,0 +1,75 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:uateacher:ai:diagnostic-item:v1",
+  "title": "Diagnostic item (GENERATE_DIAGNOSTIC_ITEM v1)",
+  "description": "One key-checked question that probes one competency at a given difficulty, in exam mode; validated by code before the student sees it (T-07.6.2).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "item"
+  ],
+  "properties": {
+    "item": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "text",
+        "options",
+        "correctOptions",
+        "blankAnswers",
+        "numericAnswer",
+        "tolerance"
+      ],
+      "properties": {
+        "type": {
+          "type": "string",
+          "enum": [
+            "SINGLE_CHOICE",
+            "MULTI_CHOICE",
+            "FILL_BLANK",
+            "NUMERIC",
+            "ORDERING"
+          ]
+        },
+        "text": {
+          "type": "string",
+          "description": "What the student sees; FILL_BLANK marks each blank with ___"
+        },
+        "options": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Choices, or ORDERING elements in shuffled order"
+        },
+        "correctOptions": {
+          "type": "array",
+          "items": {
+            "type": "integer"
+          },
+          "description": "0-based: correct choices, or ORDERING indices in the right order"
+        },
+        "blankAnswers": {
+          "type": "array",
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "description": "FILL_BLANK: accepted answers per blank"
+        },
+        "numericAnswer": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "tolerance": {
+          "type": "number"
+        }
+      }
+    }
+  }
+}

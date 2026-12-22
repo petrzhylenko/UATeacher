@@ -8,6 +8,7 @@ info:
 servers:
   - url: /api/student
 tags:
+  - name: StudentDiagnostics
   - name: StudentPlanning
   - name: StudentKnowledge
   - name: StudentAuth
@@ -199,6 +200,57 @@ paths:
               schema: {type: array, items: {$ref: '#/components/schemas/ScheduleItemResponse'}}
         default: {$ref: '#/components/responses/Problem'}
 
+  /diagnostics/current:
+    get:
+      tags: [StudentDiagnostics]
+      operationId: getCurrentDiagnostic
+      summary: The open diagnostic (the oldest one when several subjects have one), or no session
+      responses:
+        '200':
+          description: OK
+          content: {application/json: {schema: {$ref: '#/components/schemas/DiagnosticCurrentResponse'}}}
+        default: {$ref: '#/components/responses/Problem'}
+  /diagnostics/{id}/self-report:
+    parameters: [{$ref: '#/components/parameters/Id'}]
+    post:
+      tags: [StudentDiagnostics]
+      operationId: submitDiagnosticSelfReport
+      summary: '"What I did recently": only chooses where to start (weight 0); then the first question is written'
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/DiagnosticSelfReportRequest'}}}
+      responses:
+        '200':
+          description: The session
+          content: {application/json: {schema: {$ref: '#/components/schemas/StudentDiagnosticSession'}}}
+        default: {$ref: '#/components/responses/Problem'}
+  /diagnostics/{id}/items/{itemId}/answer:
+    parameters:
+      - {$ref: '#/components/parameters/Id'}
+      - {name: itemId, in: path, required: true, schema: {type: string, format: uuid}}
+    post:
+      tags: [StudentDiagnostics]
+      operationId: answerDiagnosticItem
+      summary: Answer the open question; the next one is chosen and written, or the session completes
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/DiagnosticAnswerRequest'}}}
+      responses:
+        '200':
+          description: The session
+          content: {application/json: {schema: {$ref: '#/components/schemas/StudentDiagnosticSession'}}}
+        default: {$ref: '#/components/responses/Problem'}
+  /diagnostics/{id}/resume:
+    parameters: [{$ref: '#/components/parameters/Id'}]
+    post:
+      tags: [StudentDiagnostics]
+      operationId: resumeDiagnostic
+      summary: Write the next question again after a failure or a long wait
+      responses:
+        '200':
+          description: The session
+          content: {application/json: {schema: {$ref: '#/components/schemas/StudentDiagnosticSession'}}}
+        default: {$ref: '#/components/responses/Problem'}
 components:
   parameters:
     Id: {name: id, in: path, required: true, schema: {type: string, format: uuid}}
@@ -208,6 +260,48 @@ components:
       content: {application/problem+json: {schema: {$ref: '#/components/schemas/Problem'}}}
 
   schemas:
+    DiagnosticStatus:
+      type: string
+      enum: [IN_PROGRESS, COMPLETED, ABANDONED]
+    DiagnosticTopic:
+      type: object
+      required: [nodeId, title]
+      properties:
+        nodeId: {type: string, format: uuid}
+        title: {type: string}
+    StudentDiagnosticSession:
+      type: object
+      description: 'The step the student is at: the self-report, a question (no feedback on correctness), waiting for the next question, or done'
+      required: [sessionId, subjectName, status, itemBudget, itemsAnswered, needsSelfReport, topics, generating, failed]
+      properties:
+        sessionId: {type: string, format: uuid}
+        subjectName: {type: string}
+        status: {$ref: '#/components/schemas/DiagnosticStatus'}
+        itemBudget: {type: integer}
+        itemsAnswered: {type: integer}
+        needsSelfReport: {type: boolean}
+        topics:
+          type: array
+          description: Topics of the grade to choose from in the self-report (empty once it is done)
+          items: {$ref: '#/components/schemas/DiagnosticTopic'}
+        item: {$ref: '#/components/schemas/StudentTaskItem'}
+        generating: {type: boolean}
+        generatingSince: {type: string, format: date-time, nullable: true}
+        failed: {type: boolean, description: The next question could not be written; offer a retry}
+    DiagnosticCurrentResponse:
+      type: object
+      properties:
+        session: {$ref: '#/components/schemas/StudentDiagnosticSession'}
+    DiagnosticSelfReportRequest:
+      type: object
+      required: [nodeIds]
+      properties:
+        nodeIds: {type: array, maxItems: 50, items: {type: string, format: uuid}, description: 'Topics done recently; empty to skip'}
+    DiagnosticAnswerRequest:
+      type: object
+      required: [answer]
+      properties:
+        answer: {$ref: '#/components/schemas/ItemAnswer'}
     PlanTrigger:
       type: string
       enum: [MASTERY_CHANGED, GAP_DETECTED, COMPETENCY_DECAYING, TASK_CREATED, TASK_STATUS_CHANGED, PARENT_COMMAND, NIGHTLY]

@@ -23,6 +23,10 @@ public class Topology {
     public static final String ASSESSMENT_SUBMITTED_QUEUE = "assessment.task-submitted";
     /** Queue of {@link MessageTypes#EVALUATION_RUN} jobs. */
     public static final String EVALUATION_RUN_QUEUE = "assessment.evaluation-run";
+    /** Consumer queue of {@link MessageTypes#DIAGNOSTIC_ITEM_GENERATE}. */
+    public static final String DIAGNOSTIC_GENERATE_QUEUE = "assessment.diagnostic-item-generate";
+    /** Assessment's queue for {@link MessageTypes#ENROLLMENT_CHANGED}: a started enrollment starts its diagnostic (D-73). */
+    public static final String ASSESSMENT_ENROLLMENT_QUEUE = "assessment.enrollment-changed";
 
     /** Knowledge's consumer queue of {@link MessageTypes#EVALUATION_COMPLETED}; single active consumer (ARCH-07). */
     public static final String KNOWLEDGE_EVALUATION_QUEUE = "knowledge.evaluation-completed";

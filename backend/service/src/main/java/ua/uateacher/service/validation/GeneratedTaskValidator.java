@@ -47,6 +47,13 @@ public class GeneratedTaskValidator {
         return problems;
     }
 
+    /** One stand-alone item (a diagnostic question): the same per-type checks, no competency refs. */
+    public List<String> validateItem(Item it) {
+        List<String> problems = item(it, Set.of(), "");
+        if (!problems.isEmpty()) log.debug("Generated item rejected: {}", problems);
+        return problems;
+    }
+
     private List<String> item(Item it, Set<String> knownRefs, String visibleTaskText) {
         List<String> p = new ArrayList<>();
         ItemType type = TaskItemContent.supportedType(it.type());
