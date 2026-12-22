@@ -6,6 +6,7 @@ import { ErrorMessage } from '../../components/ErrorMessage';
 import { useLoad } from '../../components/useLoad';
 import { StudentBoard, StudentBoards } from './StudentBoards';
 import { StudentLoginPage } from './StudentLoginPage';
+import { StudentAttempt } from './StudentAttempt';
 import { StudentTask } from './StudentTask';
 
 /** The student app (served on the student connector): login, then the subject boards and tasks (E-08). */
@@ -38,6 +39,7 @@ export function StudentApp() {
         <Routes>
           <Route path="/student/boards/:id" element={<StudentBoard />} />
           <Route path="/student/tasks/:id" element={<StudentTask />} />
+          <Route path="/student/attempts/:id" element={<StudentAttempt />} />
           <Route path="*" element={<StudentBoards emptyText={t('student.noTasksYet')} />} />
         </Routes>
       </main>

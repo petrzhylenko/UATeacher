@@ -6,13 +6,21 @@ import java.util.Objects;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
 import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.node.MissingNode;
+import ua.uateacher.contract.model.AttemptResponseItem;
+import ua.uateacher.contract.model.ParentAttemptResponse;
 import ua.uateacher.contract.model.ParentTaskItemResponse;
 import ua.uateacher.contract.model.TaskAnswerKey;
 import ua.uateacher.contract.model.TaskHistoryEntryResponse;
 import ua.uateacher.contract.model.TaskSummaryResponse;
+import ua.uateacher.contract.student.model.AttemptSummary;
+import ua.uateacher.contract.student.model.ItemAnswer;
+import ua.uateacher.contract.student.model.ItemResponseView;
 import ua.uateacher.contract.student.model.StudentTaskItem;
 import ua.uateacher.contract.student.model.TaskCardResponse;
+import ua.uateacher.persistence.jpa.entity.AttemptItemResponse;
 import ua.uateacher.persistence.jpa.entity.LearningTask;
+import ua.uateacher.persistence.jpa.entity.TaskAttempt;
 import ua.uateacher.persistence.jpa.entity.TaskItem;
 import ua.uateacher.persistence.jpa.entity.TaskStatusHistory;
 
@@ -67,8 +75,8 @@ public interface WorkMapper {
         return new ParentTaskItemResponse(
                 i.getId(),
                 i.getOrdinal(),
-                ua.uateacher.contract.model.ItemType.valueOf(i.getItemType().name()),
-                ua.uateacher.contract.model.CheckMode.valueOf(i.getCheckMode().name()),
+                i.getItemType(),
+                i.getCheckMode(),
                 i.getPoints(),
                 p.path("text").asString(""),
                 strings(p.path("options")),
@@ -78,6 +86,43 @@ public interface WorkMapper {
     }
 
     List<ParentTaskItemResponse> parentItems(List<TaskItem> i);
+
+    @Mapping(target = "attemptId", source = "id")
+    AttemptSummary attemptSummary(TaskAttempt a);
+
+    /** A stored response (only the item type's field) as the student API answer; null = unanswered. */
+    default ItemAnswer studentAnswer(JsonNode r) {
+        JsonNode n = Objects.requireNonNullElse(r, MissingNode.getInstance());
+        return new ItemAnswer(
+                ints(n.path("selectedOptions")),
+                ints(n.path("order")),
+                strings(n.path("blanks")),
+                n.has("number") ? n.get("number").decimalValue() : null,
+                n.has("text") ? n.get("text").asString() : null);
+    }
+
+    default ItemResponseView responseView(AttemptItemResponse r) {
+        return new ItemResponseView(r.getTaskItemId(), studentAnswer(r.getResponse()), r.getAnsweredAt());
+    }
+
+    default ua.uateacher.contract.model.ItemAnswer parentAnswer(JsonNode r) {
+        ItemAnswer a = studentAnswer(r);
+        return new ua.uateacher.contract.model.ItemAnswer(
+                a.selectedOptions(), a.order(), a.blanks(), a.number(), a.text());
+    }
+
+    default ParentAttemptResponse parentAttempt(TaskAttempt a, List<AttemptItemResponse> rs) {
+        return new ParentAttemptResponse(
+                a.getId(),
+                a.getAttemptNo(),
+                a.getStatus(),
+                a.getStartedAt(),
+                a.getSubmittedAt(),
+                rs.stream()
+                        .map(r -> new AttemptResponseItem(
+                                r.getTaskItemId(), parentAnswer(r.getResponse()), r.getAnsweredAt()))
+                        .toList());
+    }
 
     private static List<String> strings(JsonNode array) {
         List<String> out = new ArrayList<>();

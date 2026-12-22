@@ -1,11 +1,43 @@
-import { render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { studentClient, type StudentSchemas } from '../../api/client';
+import { StudentAttempt } from './StudentAttempt';
 import { StudentBoard } from './StudentBoards';
 import { StudentTask } from './StudentTask';
 
 const ok = (data: unknown) =>
   Promise.resolve({ data, response: new Response(null, { status: 200 }) }) as never;
+
+const accepted = (data: unknown) =>
+  Promise.resolve({ data, response: new Response(null, { status: 202 }) }) as never;
+
+const items: StudentSchemas['StudentTaskItem'][] = [
+  {
+    id: 'i1',
+    ordinal: 1,
+    itemType: 'SINGLE_CHOICE',
+    text: 'Спільнокореневе до «ліс»?',
+    options: ['лис', 'лісник'],
+    points: 2,
+  },
+  {
+    id: 'i2',
+    ordinal: 2,
+    itemType: 'FILL_BLANK',
+    text: 'Допиши: ___ овий.',
+    options: [],
+    blankCount: 1,
+    points: 1,
+  },
+];
+
+const summary = (status: StudentSchemas['AttemptStatus']): StudentSchemas['AttemptSummary'] => ({
+  attemptId: 'a1',
+  taskId: 't1',
+  attemptNo: 1,
+  status,
+  startedAt: '2026-12-22T10:00:00Z',
+});
 
 const card = (
   taskId: string,
@@ -53,33 +85,22 @@ describe('student work', () => {
       description: 'Потренуєшся знаходити корінь.',
       instructions: 'Виконай завдання по черзі.',
       learningObjectives: ['Знаходити корінь слова'],
-      items: [
-        {
-          id: 'i1',
-          ordinal: 1,
-          itemType: 'SINGLE_CHOICE',
-          text: 'Спільнокореневе до «ліс»?',
-          options: ['лис', 'лісник'],
-          points: 2,
-        },
-        {
-          id: 'i2',
-          ordinal: 2,
-          itemType: 'FILL_BLANK',
-          text: 'Допиши: ___ овий.',
-          options: [],
-          blankCount: 1,
-          points: 1,
-        },
-      ],
+      items,
       materials: [{ materialId: 'm1', kind: 'EXERCISE', title: 'Вправа 42', label: '42' }],
-      allowedActions: [],
+      allowedActions: ['START'],
     };
-    vi.spyOn(studentClient, 'GET').mockImplementation(() => ok(task));
+    vi.spyOn(studentClient, 'GET').mockImplementation(((path: string) =>
+      ok(path === '/tasks/{id}' ? task : [])) as never);
+    const post = vi
+      .spyOn(studentClient, 'POST')
+      .mockImplementation(() =>
+        ok({ attempt: summary('DRAFT'), title: '', instructions: '', items, responses: [] }),
+      );
     render(
       <MemoryRouter initialEntries={['/student/tasks/t1']}>
         <Routes>
           <Route path="/student/tasks/:id" element={<StudentTask />} />
+          <Route path="/student/attempts/:id" element={<p>attempt page</p>} />
         </Routes>
       </MemoryRouter>,
     );
@@ -88,5 +109,44 @@ describe('student work', () => {
     expect(screen.getByLabelText('пропуск')).toBeInTheDocument();
     expect(screen.queryByText('___', { exact: false })).not.toBeInTheDocument();
     expect(screen.getByRole('link', { name: /До дошки/ })).toHaveAttribute('href', '/student/boards/b1');
+    fireEvent.click(screen.getByRole('button', { name: 'Почати' }));
+    expect(await screen.findByText('attempt page')).toBeInTheDocument();
+    expect(post).toHaveBeenCalledWith('/tasks/{id}/start', { params: { path: { id: 't1' } } });
+  });
+
+  it('autosaves answers and warns about unanswered items before submitting', async () => {
+    const attempt: StudentSchemas['AttemptResponse'] = {
+      attempt: summary('DRAFT'),
+      title: 'Корінь слова',
+      instructions: 'Виконай завдання по черзі.',
+      items,
+      responses: [],
+    };
+    vi.spyOn(studentClient, 'GET').mockImplementation(() => ok(attempt));
+    const put = vi
+      .spyOn(studentClient, 'PUT')
+      .mockImplementation(() => ok({ itemId: 'i1', answer: { selectedOptions: [1] } }));
+    const post = vi.spyOn(studentClient, 'POST').mockImplementation(() => accepted(summary('SUBMITTED')));
+    render(
+      <MemoryRouter initialEntries={['/student/attempts/a1']}>
+        <Routes>
+          <Route path="/student/attempts/:id" element={<StudentAttempt />} />
+          <Route path="/student/tasks/:id" element={<p>task page</p>} />
+        </Routes>
+      </MemoryRouter>,
+    );
+    fireEvent.click(await screen.findByRole('radio', { name: 'лісник' }));
+    await waitFor(() => expect(screen.getByText('Збережено')).toBeInTheDocument(), { timeout: 3000 });
+    expect(put).toHaveBeenCalledWith('/attempts/{id}/responses/{itemId}', {
+      params: { path: { id: 'a1', itemId: 'i1' } },
+      body: { selectedOptions: [1] },
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Здати' }));
+    expect(screen.getByRole('alert')).toHaveTextContent('Без відповіді залишилось завдань: 1');
+    expect(post).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Все одно здати' }));
+    expect(await screen.findByText('task page')).toBeInTheDocument();
+    expect(post).toHaveBeenCalledWith('/attempts/{id}/submit', { params: { path: { id: 'a1' } } });
   });
 });

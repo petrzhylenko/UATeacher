@@ -7,17 +7,23 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import ua.uateacher.common.security.RequestContext;
+import ua.uateacher.contract.model.ParentAttemptResponse;
 import ua.uateacher.contract.model.ParentTaskDetailResponse;
 import ua.uateacher.contract.model.TaskSummaryResponse;
+import ua.uateacher.persistence.jpa.entity.AttemptItemResponse;
 import ua.uateacher.persistence.jpa.entity.LearningTask;
+import ua.uateacher.persistence.jpa.entity.TaskAttempt;
 import ua.uateacher.persistence.jpa.entity.TaskCompetencyRef;
 import ua.uateacher.persistence.jpa.entity.TaskItem;
+import ua.uateacher.persistence.jpa.repository.AttemptItemResponseRepository;
 import ua.uateacher.persistence.jpa.repository.LearningTaskRepository;
 import ua.uateacher.persistence.jpa.repository.StudentRepository;
+import ua.uateacher.persistence.jpa.repository.TaskAttemptRepository;
 import ua.uateacher.persistence.jpa.repository.TaskItemRepository;
 import ua.uateacher.persistence.jpa.repository.TaskStatusHistoryRepository;
 import ua.uateacher.service.CompetencyQueryService;
@@ -35,6 +41,8 @@ public class TaskQueryServiceImpl implements TaskQueryService {
     private final TaskItemRepository items;
     private final TaskStatusHistoryRepository history;
     private final CompetencyQueryService competencies;
+    private final TaskAttemptRepository attempts;
+    private final AttemptItemResponseRepository responses;
     private final WorkMapper mapper;
     private final MaterialMapper materialMapper;
 
@@ -71,7 +79,21 @@ public class TaskQueryServiceImpl implements TaskQueryService {
                 t.getPromptVersion(),
                 materialMapper.competencies(linked),
                 mapper.parentItems(taskItems),
-                mapper.history(history.findByTaskIdOrderByOccurredAt(t.getId())));
+                mapper.history(history.findByTaskIdOrderByOccurredAt(t.getId())),
+                attempts(t.getId()));
+    }
+
+    private List<ParentAttemptResponse> attempts(UUID taskId) {
+        List<TaskAttempt> list = attempts.findByTaskIdOrderByAttemptNo(taskId);
+        if (list.isEmpty()) return List.of();
+        Map<UUID, List<AttemptItemResponse>> byAttempt =
+                responses
+                        .findByAttemptIdIn(list.stream().map(TaskAttempt::getId).toList())
+                        .stream()
+                        .collect(Collectors.groupingBy(AttemptItemResponse::getAttemptId));
+        return list.stream()
+                .map(a -> mapper.parentAttempt(a, byAttempt.getOrDefault(a.getId(), List.of())))
+                .toList();
     }
 
     static Map<UUID, Integer> itemCounts(TaskItemRepository items, List<LearningTask> list) {

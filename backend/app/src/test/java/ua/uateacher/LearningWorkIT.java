@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.awaitility.Awaitility.await;
 
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -13,6 +14,11 @@ import java.util.function.Function;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.amqp.core.BindingBuilder;
+import org.springframework.amqp.core.Queue;
+import org.springframework.amqp.core.TopicExchange;
+import org.springframework.amqp.rabbit.core.RabbitAdmin;
+import org.springframework.amqp.rabbit.core.RabbitTemplate;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.mongodb.core.MongoTemplate;
 import org.springframework.data.mongodb.core.query.Criteria;
@@ -23,19 +29,23 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
+import ua.uateacher.common.domain.Actor;
 import ua.uateacher.integration.llm.FakeLlmProvider;
 import ua.uateacher.integration.llm.LlmProvider;
+import ua.uateacher.messaging.IntegrationMessage;
+import ua.uateacher.messaging.MessageTypes;
+import ua.uateacher.messaging.Topology;
 import ua.uateacher.support.FakeLlm;
 import ua.uateacher.support.IntegrationTest;
 import ua.uateacher.support.TestLogin;
 
 /**
- * E-08 first cut (S-08.1–S-08.3, D-103): a parent asks for a task on a lesson, the job calls the teacher agent with a
- * context pack free of personal data, validates the output, stores the frozen task on the student's board, and the
- * student sees it without answer keys.
+ * E-08 (D-103, D-104): a parent asks for a task on a lesson, the job calls the teacher agent with a context pack free
+ * of personal data, validates the output and stores the frozen task on the student's board; the student sees it
+ * without answer keys, starts an attempt, autosaves answers and submits; evaluation outcomes move the task.
  */
 @IntegrationTest
-class TaskGenerationIT {
+class LearningWorkIT {
     static final JsonMapper JSON = JsonMapper.shared();
     static final UUID H = TestLogin.HOUSEHOLD;
     static final UUID P = TestLogin.PARENT;
@@ -53,6 +63,12 @@ class TaskGenerationIT {
 
     @Autowired
     MongoTemplate mongo;
+
+    @Autowired
+    RabbitAdmin admin;
+
+    @Autowired
+    RabbitTemplate rabbit;
 
     FakeLlmProvider fake;
     final List<LlmProvider.Request> generationCalls = new CopyOnWriteArrayList<>();
@@ -168,7 +184,7 @@ class TaskGenerationIT {
                 .doesNotContain("answerKey", "correctOptions", "blankAnswers", "referenceAnswer", "Дерево росте");
         assertThat(view.path("materials").findValues("materialId").stream().map(JsonNode::asString))
                 .contains(lesson.toString(), exercise.toString());
-        assertThat(view.path("allowedActions")).isEmpty();
+        assertThat(texts(view.path("allowedActions"))).containsExactly("START");
 
         // parent paths are not on the student connector and another student's task is not found
         assertThat(mvc.get()
@@ -237,6 +253,209 @@ class TaskGenerationIT {
                 .isEqualTo("NOT_FOUND");
         assertThat(get("/api/parent/students").findValues("studentId").stream().map(JsonNode::asString))
                 .contains(student.toString());
+    }
+
+    // ------------------------------------------------------------------ attempts (S-08.4)
+
+    @Test
+    void studentStartsAnAttemptAutosavesAnswersAndSubmits() throws Exception {
+        String queue = "test.work." + UUID.randomUUID();
+        admin.declareQueue(new Queue(queue, true, false, false));
+        admin.declareBinding(BindingBuilder.bind(new Queue(queue))
+                .to(new TopicExchange(Topology.EVENTS))
+                .with("work.task.submitted"));
+        String taskId = generatedTask();
+        assertThat(texts(studentGet("/api/student/tasks/" + taskId).path("allowedActions")))
+                .containsExactly("START");
+
+        JsonNode attempt = studentPost("/api/student/tasks/" + taskId + "/start", null, HttpStatus.OK);
+        String attemptId = attempt.at("/attempt/attemptId").asString();
+        assertThat(attempt.at("/attempt/attemptNo").asInt()).isEqualTo(1);
+        assertThat(attempt.at("/attempt/status").asString()).isEqualTo("DRAFT");
+        assertThat(attempt.path("items")).hasSize(4);
+        assertThat(attempt.path("responses")).isEmpty();
+        assertThat(attempt.toString()).doesNotContain("answerKey", "Дерево росте");
+        // a second start (another tab, a retry) returns the open attempt
+        assertThat(studentPost("/api/student/tasks/" + taskId + "/start", null, HttpStatus.OK)
+                        .at("/attempt/attemptId")
+                        .asString())
+                .isEqualTo(attemptId);
+        JsonNode task = studentGet("/api/student/tasks/" + taskId);
+        assertThat(task.at("/card/status").asString()).isEqualTo("IN_PROGRESS");
+        assertThat(task.path("currentAttemptId").asString()).isEqualTo(attemptId);
+        assertThat(texts(task.path("allowedActions"))).containsExactly("CONTINUE");
+
+        List<String> items = attempt.path("items").findValues("id").stream()
+                .map(JsonNode::asString)
+                .toList();
+        String base = "/api/student/attempts/" + attemptId + "/responses/";
+        studentPut(base + items.get(0), Map.of("selectedOptions", List.of(1)), HttpStatus.OK);
+        assertThat(code(studentPut(
+                        base + items.get(0), Map.of("selectedOptions", List.of(0, 1)), HttpStatus.BAD_REQUEST)))
+                .isEqualTo("VALIDATION_FAILED");
+        assertThat(code(studentPut(base + items.get(0), Map.of("text", "лісник"), HttpStatus.BAD_REQUEST)))
+                .isEqualTo("VALIDATION_FAILED");
+        assertThat(code(studentPut(base + items.get(1), Map.of("blanks", List.of("а", "б")), HttpStatus.BAD_REQUEST)))
+                .isEqualTo("VALIDATION_FAILED");
+        studentPut(base + items.get(1), Map.of("blanks", List.of(" ліс ")), HttpStatus.OK);
+        studentPut(base + items.get(2), Map.of("number", 3), HttpStatus.OK);
+        studentPut(base + items.get(3), Map.of("text", "Спільна частина слів."), HttpStatus.OK);
+        studentPut(base + items.get(3), Map.of(), HttpStatus.OK); // cleared
+        assertThat(code(studentPut(base + UUID.randomUUID(), Map.of("number", 1), HttpStatus.NOT_FOUND)))
+                .isEqualTo("NOT_FOUND");
+        JsonNode saved = studentGet("/api/student/attempts/" + attemptId);
+        assertThat(saved.path("responses")).hasSize(3);
+        assertThat(saved.at("/responses/1/answer/blanks/0").asString()).isEqualTo("ліс");
+        assertThat(saved.at("/responses/2/answer/number").asInt()).isEqualTo(3);
+
+        JsonNode submitted = studentPost("/api/student/attempts/" + attemptId + "/submit", null, HttpStatus.ACCEPTED);
+        assertThat(submitted.path("status").asString()).isEqualTo("SUBMITTED");
+        assertThat(studentGet("/api/student/tasks/" + taskId).at("/card/status").asString())
+                .isEqualTo("REVIEW");
+        assertThat(code(studentPut(base + items.get(0), Map.of("selectedOptions", List.of(2)), HttpStatus.CONFLICT)))
+                .isEqualTo("INVALID_STATE");
+        assertThat(code(studentPost("/api/student/attempts/" + attemptId + "/submit", null, HttpStatus.CONFLICT)))
+                .isEqualTo("INVALID_STATE");
+        assertThat(code(studentPost("/api/student/tasks/" + taskId + "/start", null, HttpStatus.CONFLICT)))
+                .isEqualTo("TRANSITION_NOT_ALLOWED");
+        assertThatThrownBy(() -> jdbc.sql("delete from work.attempt_item_response where attempt_id = :a")
+                        .param("a", UUID.fromString(attemptId))
+                        .update())
+                .hasMessageContaining("submitted");
+
+        // the parent sees the submitted answers; assessment gets work.task.submitted without personal data
+        JsonNode parentView = get("/api/parent/tasks/" + taskId);
+        assertThat(parentView.at("/attempts/0/status").asString()).isEqualTo("SUBMITTED");
+        assertThat(parentView.at("/attempts/0/responses")).hasSize(3);
+        assertThat(parentView.path("history").findValues("reason").stream().map(JsonNode::asString))
+                .containsExactly("CREATED", "SCHEDULED", "STARTED", "SUBMITTED");
+        var m = rabbit.receive(queue, 10_000);
+        assertThat(m).isNotNull();
+        JsonNode event = JSON.readTree(new String(m.getBody(), java.nio.charset.StandardCharsets.UTF_8));
+        assertThat(event.at("/payload/attemptId").asString()).isEqualTo(attemptId);
+        assertThat(event.at("/payload/attemptNo").asInt()).isEqualTo(1);
+        assertThat(event.toString()).doesNotContain("Олеся");
+        admin.deleteQueue(queue);
+    }
+
+    @Test
+    void evaluationOutcomesMoveTheTaskAndAReEvaluationCanReopenIt() throws Exception {
+        String taskId = generatedTask();
+        String first = submitNewAttempt(taskId);
+        evaluated(taskId, first, "FAIL", null);
+        awaitStatus(taskId, "REWORK");
+        assertThat(failures(taskId)).isEqualTo(1);
+
+        String second = submitNewAttempt(taskId);
+        assertThat(studentGet("/api/student/tasks/" + taskId + "/attempts").findValues("attemptNo").stream()
+                        .map(JsonNode::asInt))
+                .containsExactly(1, 2);
+        UUID passing = evaluated(taskId, second, "PASS", null);
+        awaitStatus(taskId, "DONE");
+        assertThat(failures(taskId)).isZero();
+        // a stale outcome for the first attempt changes nothing
+        evaluated(taskId, first, "FAIL", null);
+
+        // the parent's re-evaluation reopens the task (T2)
+        evaluated(taskId, second, "FAIL", passing);
+        awaitStatus(taskId, "REWORK");
+        assertThat(get("/api/parent/tasks/" + taskId).path("history").findValues("reason").stream()
+                        .map(JsonNode::asString))
+                .containsSubsequence("EVAL_FAIL", "EVAL_PASS", "REEVAL_FAIL");
+    }
+
+    @Test
+    void everyThirdConsecutiveFailureBlocksTheTask() throws Exception {
+        String taskId = generatedTask();
+        for (int i = 1; i <= 3; i++) {
+            evaluated(taskId, submitNewAttempt(taskId), "FAIL", null);
+            awaitStatus(taskId, i < 3 ? "REWORK" : "BLOCKED");
+        }
+        assertThat(jdbc.sql("select blocked_reason from work.learning_task where id = :t")
+                        .param("t", UUID.fromString(taskId))
+                        .query(String.class)
+                        .single())
+                .isEqualTo("REMEDIATION");
+        assertThat(failures(taskId)).isEqualTo(3);
+        assertThat(studentGet("/api/student/tasks/" + taskId).path("allowedActions"))
+                .isEmpty();
+    }
+
+    private String generatedTask() throws Exception {
+        answerGeneration(r -> FakeLlmProvider.text(validTask("C1")));
+        String id = post(
+                        "/api/parent/students/" + student + "/task-generations",
+                        Map.of("enrollmentId", enrollment, "lessonMaterialId", lesson),
+                        HttpStatus.ACCEPTED)
+                .path("id")
+                .asString();
+        JsonNode done = awaitFinished(id);
+        assertThat(done.path("status").asString()).isEqualTo("SUCCEEDED");
+        return done.path("taskId").asString();
+    }
+
+    private String submitNewAttempt(String taskId) throws Exception {
+        JsonNode attempt = studentPost("/api/student/tasks/" + taskId + "/start", null, HttpStatus.OK);
+        String attemptId = attempt.at("/attempt/attemptId").asString();
+        studentPost("/api/student/attempts/" + attemptId + "/submit", null, HttpStatus.ACCEPTED);
+        return attemptId;
+    }
+
+    /** Publishes {@code assessment.evaluation.completed} as the assessment module will (D-48); returns its id. */
+    private UUID evaluated(String taskId, String attemptId, String outcome, UUID supersedes) {
+        UUID evaluationId = UUID.randomUUID();
+        Map<String, Object> payload = new java.util.HashMap<>(Map.of(
+                "evaluationId",
+                evaluationId.toString(),
+                "studentId",
+                student.toString(),
+                "purpose",
+                "TASK",
+                "taskId",
+                taskId,
+                "attemptId",
+                attemptId,
+                "outcome",
+                outcome));
+        if (supersedes != null) payload.put("supersedesEvaluationId", supersedes.toString());
+        rabbit.convertAndSend(
+                Topology.EVENTS,
+                MessageTypes.EVALUATION_COMPLETED,
+                new IntegrationMessage(
+                        UUID.randomUUID(),
+                        MessageTypes.EVALUATION_COMPLETED,
+                        1,
+                        java.time.Instant.now(),
+                        H,
+                        Actor.system("assessment"),
+                        UUID.randomUUID(),
+                        null,
+                        new IntegrationMessage.Aggregate("Evaluation", evaluationId, 1),
+                        payload,
+                        IntegrationMessage.Kind.EVENT));
+        return evaluationId;
+    }
+
+    private void awaitStatus(String taskId, String status) {
+        await().atMost(Duration.ofSeconds(20))
+                .pollInterval(Duration.ofMillis(100))
+                .until(() -> status.equals(jdbc.sql("select status from work.learning_task where id = :t")
+                        .param("t", UUID.fromString(taskId))
+                        .query(String.class)
+                        .single()));
+    }
+
+    private int failures(String taskId) {
+        return jdbc.sql("select consecutive_failures from work.learning_task where id = :t")
+                .param("t", UUID.fromString(taskId))
+                .query(Integer.class)
+                .single();
+    }
+
+    private static List<String> texts(JsonNode array) {
+        List<String> out = new ArrayList<>();
+        array.forEach(n -> out.add(n.asString()));
+        return out;
     }
 
     // ------------------------------------------------------------------ model answers
@@ -458,9 +677,14 @@ class TaskGenerationIT {
         jdbc.sql("alter table work.task_status_history disable trigger task_status_history_append_only")
                 .update();
         jdbc.sql("alter table work.task_item disable trigger task_item_frozen").update();
+        jdbc.sql("alter table work.attempt_item_response disable trigger attempt_item_response_draft_only")
+                .update();
         try {
             for (String sql : List.of(
                     "delete from work.task_generation_request where household_id = :h",
+                    "delete from work.attempt_item_response where attempt_id in (select id from work.task_attempt where task_id in "
+                            + tasks + ")",
+                    "delete from work.task_attempt where task_id in " + tasks,
                     "delete from work.task_status_history where task_id in " + tasks,
                     "delete from work.task_item where task_id in " + tasks,
                     "delete from work.task_competency where task_id in " + tasks,
@@ -486,6 +710,8 @@ class TaskGenerationIT {
             jdbc.sql("alter table work.task_status_history enable trigger task_status_history_append_only")
                     .update();
             jdbc.sql("alter table work.task_item enable trigger task_item_frozen")
+                    .update();
+            jdbc.sql("alter table work.attempt_item_response enable trigger attempt_item_response_draft_only")
                     .update();
         }
         generationCalls.clear();
@@ -514,6 +740,25 @@ class TaskGenerationIT {
     private JsonNode studentGet(String uri) throws Exception {
         var r = mvc.get().uri(uri).header(TestLogin.STUDENT, student.toString()).exchange();
         assertThat(r).hasStatus(HttpStatus.OK);
+        return JSON.readTree(r.getResponse().getContentAsString());
+    }
+
+    private JsonNode studentPost(String uri, Object body, HttpStatus expected) throws Exception {
+        var req = mvc.post().uri(uri).header(TestLogin.STUDENT, student.toString());
+        if (body != null) req = req.contentType(MediaType.APPLICATION_JSON).content(json(body));
+        var r = req.exchange();
+        assertThat(r).hasStatus(expected);
+        return JSON.readTree(r.getResponse().getContentAsString());
+    }
+
+    private JsonNode studentPut(String uri, Object body, HttpStatus expected) throws Exception {
+        var r = mvc.put()
+                .uri(uri)
+                .header(TestLogin.STUDENT, student.toString())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(json(body))
+                .exchange();
+        assertThat(r).hasStatus(expected);
         return JSON.readTree(r.getResponse().getContentAsString());
     }
 

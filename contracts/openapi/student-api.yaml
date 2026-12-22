@@ -82,6 +82,68 @@ paths:
           content: {application/json: {schema: {$ref: '#/components/schemas/StudentTaskResponse'}}}
         default: {$ref: '#/components/responses/Problem'}
 
+  /tasks/{id}/start:
+    parameters: [{$ref: '#/components/parameters/Id'}]
+    post:
+      tags: [StudentWork]
+      operationId: startTask
+      summary: TO_DO or REWORK → IN_PROGRESS with a new attempt; on an IN_PROGRESS task returns the open attempt
+      responses:
+        '200':
+          description: The open attempt
+          content: {application/json: {schema: {$ref: '#/components/schemas/AttemptResponse'}}}
+        default: {$ref: '#/components/responses/Problem'}
+  /tasks/{id}/attempts:
+    parameters: [{$ref: '#/components/parameters/Id'}]
+    get:
+      tags: [StudentWork]
+      operationId: listTaskAttempts
+      responses:
+        '200':
+          description: Attempts, oldest first
+          content:
+            application/json:
+              schema: {type: array, items: {$ref: '#/components/schemas/AttemptSummary'}}
+        default: {$ref: '#/components/responses/Problem'}
+  /attempts/{id}:
+    parameters: [{$ref: '#/components/parameters/Id'}]
+    get:
+      tags: [StudentWork]
+      operationId: getAttempt
+      summary: An attempt with its items and saved responses
+      responses:
+        '200':
+          description: OK
+          content: {application/json: {schema: {$ref: '#/components/schemas/AttemptResponse'}}}
+        default: {$ref: '#/components/responses/Problem'}
+  /attempts/{id}/responses/{itemId}:
+    parameters:
+      - {$ref: '#/components/parameters/Id'}
+      - {name: itemId, in: path, required: true, schema: {type: string, format: uuid}}
+    put:
+      tags: [StudentWork]
+      operationId: saveResponse
+      summary: Autosave the answer to one item; only while the attempt is a DRAFT
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/ItemAnswer'}}}
+      responses:
+        '200':
+          description: Saved
+          content: {application/json: {schema: {$ref: '#/components/schemas/ItemResponseView'}}}
+        default: {$ref: '#/components/responses/Problem'}
+  /attempts/{id}/submit:
+    parameters: [{$ref: '#/components/parameters/Id'}]
+    post:
+      tags: [StudentWork]
+      operationId: submitAttempt
+      summary: Submit the attempt; the task goes to REVIEW and the evaluation runs asynchronously
+      responses:
+        '202':
+          description: Submitted
+          content: {application/json: {schema: {$ref: '#/components/schemas/AttemptSummary'}}}
+        default: {$ref: '#/components/responses/Problem'}
+
 components:
   parameters:
     Id: {name: id, in: path, required: true, schema: {type: string, format: uuid}}
@@ -197,7 +259,46 @@ components:
         learningObjectives: {type: array, items: {type: string}}
         items: {type: array, items: {$ref: '#/components/schemas/StudentTaskItem'}}
         materials: {type: array, items: {$ref: '#/components/schemas/TaskMaterialRef'}}
+        currentAttemptId: {type: string, format: uuid, description: The open (DRAFT) attempt while IN_PROGRESS}
         allowedActions:
-          description: Commands the student may send now (START arrives with attempts, S-08.4)
+          description: Commands the student may send now
           type: array
-          items: {type: string, enum: [START, SUBMIT]}
+          items: {type: string, enum: [START, CONTINUE]}
+    ItemAnswer:
+      description: 'The field of the item type is set: selectedOptions (SINGLE_CHOICE, MULTI_CHOICE), order (ORDERING), blanks (FILL_BLANK), number (NUMERIC), text (FREE_TEXT)'
+      type: object
+      properties:
+        selectedOptions: {type: array, items: {type: integer}}
+        order: {type: array, items: {type: integer}}
+        blanks: {type: array, items: {type: string}}
+        number: {type: number}
+        text: {type: string}
+    ItemResponseView:
+      type: object
+      required: [itemId, answer]
+      properties:
+        itemId: {type: string, format: uuid}
+        answer: {$ref: '#/components/schemas/ItemAnswer'}
+        answeredAt: {type: string, format: date-time}
+    AttemptStatus:
+      type: string
+      enum: [DRAFT, SUBMITTED, EVALUATED]
+    AttemptSummary:
+      type: object
+      required: [attemptId, taskId, attemptNo, status, startedAt]
+      properties:
+        attemptId: {type: string, format: uuid}
+        taskId: {type: string, format: uuid}
+        attemptNo: {type: integer}
+        status: {$ref: '#/components/schemas/AttemptStatus'}
+        startedAt: {type: string, format: date-time}
+        submittedAt: {type: string, format: date-time}
+    AttemptResponse:
+      type: object
+      required: [attempt, title, instructions, items, responses]
+      properties:
+        attempt: {$ref: '#/components/schemas/AttemptSummary'}
+        title: {type: string}
+        instructions: {type: string}
+        items: {type: array, items: {$ref: '#/components/schemas/StudentTaskItem'}}
+        responses: {type: array, items: {$ref: '#/components/schemas/ItemResponseView'}}

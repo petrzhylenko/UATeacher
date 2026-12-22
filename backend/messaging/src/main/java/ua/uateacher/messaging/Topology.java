@@ -15,4 +15,7 @@ public class Topology {
 
     /** Consumer queue of {@link MessageTypes#TASK_GENERATE}. */
     public static final String TASK_GENERATE_QUEUE = "work.task-generate";
+
+    /** Work's consumer queue of {@link MessageTypes#EVALUATION_COMPLETED}. */
+    public static final String WORK_EVALUATION_QUEUE = "work.evaluation-completed";
 }

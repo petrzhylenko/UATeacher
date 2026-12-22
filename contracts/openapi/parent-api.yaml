@@ -1549,7 +1549,7 @@ components:
         occurredAt: {type: string, format: date-time}
     ParentTaskDetailResponse:
       type: object
-      required: [task, description, instructions, learningObjectives, competencies, items, history]
+      required: [task, description, instructions, learningObjectives, competencies, items, history, attempts]
       properties:
         task: {$ref: '#/components/schemas/TaskSummaryResponse'}
         description: {type: string}
@@ -1559,3 +1559,33 @@ components:
         competencies: {type: array, items: {$ref: '#/components/schemas/CompetencyRefResponse'}}
         items: {type: array, items: {$ref: '#/components/schemas/ParentTaskItemResponse'}}
         history: {type: array, items: {$ref: '#/components/schemas/TaskHistoryEntryResponse'}}
+        attempts: {type: array, items: {$ref: '#/components/schemas/ParentAttemptResponse'}}
+    ItemAnswer:
+      description: "The student's answer; the field of the item type is set"
+      type: object
+      properties:
+        selectedOptions: {type: array, items: {type: integer}}
+        order: {type: array, items: {type: integer}}
+        blanks: {type: array, items: {type: string}}
+        number: {type: number}
+        text: {type: string}
+    AttemptResponseItem:
+      type: object
+      required: [itemId, answer]
+      properties:
+        itemId: {type: string, format: uuid}
+        answer: {$ref: '#/components/schemas/ItemAnswer'}
+        answeredAt: {type: string, format: date-time}
+    AttemptStatus:
+      type: string
+      enum: [DRAFT, SUBMITTED, EVALUATED]
+    ParentAttemptResponse:
+      type: object
+      required: [attemptId, attemptNo, status, startedAt, responses]
+      properties:
+        attemptId: {type: string, format: uuid}
+        attemptNo: {type: integer}
+        status: {$ref: '#/components/schemas/AttemptStatus'}
+        startedAt: {type: string, format: date-time}
+        submittedAt: {type: string, format: date-time}
+        responses: {type: array, items: {$ref: '#/components/schemas/AttemptResponseItem'}}

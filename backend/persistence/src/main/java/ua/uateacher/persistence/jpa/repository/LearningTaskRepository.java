@@ -20,6 +20,10 @@ public interface LearningTaskRepository extends JpaRepository<LearningTask, UUID
     @Query("select t from LearningTask t where t.id = :id")
     Optional<LearningTask> findLockedById(UUID id);
 
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select t from LearningTask t where t.id = :id and t.studentId = :studentId")
+    Optional<LearningTask> findOwnedLocked(UUID id, UUID studentId);
+
     @Query("""
             select t from LearningTask t join fetch t.board b join fetch b.subject
             where t.boardId = :boardId and t.status in :statuses

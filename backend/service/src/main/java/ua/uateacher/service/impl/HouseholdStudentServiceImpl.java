@@ -5,7 +5,6 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import ua.uateacher.common.security.RequestContext;
-import ua.uateacher.contract.model.EnrollmentStatus;
 import ua.uateacher.contract.model.HouseholdStudentResponse;
 import ua.uateacher.contract.model.StudentEnrollmentResponse;
 import ua.uateacher.persistence.jpa.repository.EnrollmentRepository;
@@ -32,7 +31,7 @@ public class HouseholdStudentServiceImpl implements HouseholdStudentService {
                                         e.getSubject().getCode(),
                                         e.getSubject().getNameUk(),
                                         e.getGrade(),
-                                        EnrollmentStatus.valueOf(e.getStatus().name()),
+                                        e.getStatus(),
                                         e.getTextbookDocumentId()))
                                 .toList()))
                 .toList();

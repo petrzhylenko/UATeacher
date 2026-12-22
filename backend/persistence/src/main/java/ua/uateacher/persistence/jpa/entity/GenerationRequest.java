@@ -21,7 +21,7 @@ import lombok.Setter;
 import org.hibernate.annotations.ColumnTransformer;
 import org.hibernate.annotations.CreationTimestamp;
 import ua.uateacher.common.domain.Actor;
-import ua.uateacher.common.domain.GenerationStatus;
+import ua.uateacher.common.domain.TaskGenerationStatus;
 import ua.uateacher.common.domain.TaskOrigin;
 import ua.uateacher.common.domain.TaskType;
 import ua.uateacher.persistence.jpa.converter.ActorConverter;
@@ -62,7 +62,7 @@ public class GenerationRequest {
     private Actor requestedBy;
 
     @Enumerated(EnumType.STRING)
-    private GenerationStatus status;
+    private TaskGenerationStatus status;
 
     private String errorCode;
 

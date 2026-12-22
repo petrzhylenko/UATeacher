@@ -5,15 +5,21 @@ import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.RestController;
 import ua.uateacher.contract.student.api.StudentWorkApi;
+import ua.uateacher.contract.student.model.AttemptResponse;
+import ua.uateacher.contract.student.model.AttemptSummary;
 import ua.uateacher.contract.student.model.BoardResponse;
+import ua.uateacher.contract.student.model.ItemAnswer;
+import ua.uateacher.contract.student.model.ItemResponseView;
 import ua.uateacher.contract.student.model.StudentTaskResponse;
 import ua.uateacher.contract.student.model.TaskCardResponse;
+import ua.uateacher.service.AttemptService;
 import ua.uateacher.service.StudentWorkService;
 
 @RestController
 @RequiredArgsConstructor
 public class StudentWorkController implements StudentWorkApi {
     private final StudentWorkService work;
+    private final AttemptService attempts;
 
     @Override
     public List<BoardResponse> listBoards() {
@@ -28,5 +34,30 @@ public class StudentWorkController implements StudentWorkApi {
     @Override
     public StudentTaskResponse getStudentTask(UUID id) {
         return work.task(id);
+    }
+
+    @Override
+    public AttemptResponse startTask(UUID id) {
+        return attempts.start(id);
+    }
+
+    @Override
+    public List<AttemptSummary> listTaskAttempts(UUID id) {
+        return attempts.list(id);
+    }
+
+    @Override
+    public AttemptResponse getAttempt(UUID id) {
+        return attempts.get(id);
+    }
+
+    @Override
+    public ItemResponseView saveResponse(UUID id, UUID itemId, ItemAnswer itemAnswer) {
+        return attempts.save(id, itemId, itemAnswer);
+    }
+
+    @Override
+    public AttemptSummary submitAttempt(UUID id) {
+        return attempts.submit(id);
     }
 }

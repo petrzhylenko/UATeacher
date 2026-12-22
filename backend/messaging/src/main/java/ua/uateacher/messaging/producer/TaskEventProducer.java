@@ -65,4 +65,23 @@ public class TaskEventProducer {
         if (Objects.nonNull(attemptId)) payload.put("attemptId", attemptId.toString());
         outbox.event(MessageTypes.TASK_STATUS_CHANGED, "LearningTask", taskId, aggregateVersion, payload);
     }
+
+    /** {@code work.task.submitted}: assessment runs the evaluation pipeline. */
+    public void submitted(
+            UUID taskId,
+            int aggregateVersion,
+            UUID attemptId,
+            int attemptNo,
+            UUID studentId,
+            String mode,
+            String taskType) {
+        Map<String, Object> payload = new HashMap<>();
+        payload.put("taskId", taskId.toString());
+        payload.put("attemptId", attemptId.toString());
+        payload.put("attemptNo", attemptNo);
+        payload.put("studentId", studentId.toString());
+        payload.put("mode", mode);
+        payload.put("taskType", taskType);
+        outbox.event(MessageTypes.TASK_SUBMITTED, "LearningTask", taskId, aggregateVersion, payload);
+    }
 }

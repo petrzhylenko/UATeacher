@@ -7,7 +7,7 @@ import java.util.UUID;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
-import ua.uateacher.common.domain.GenerationStatus;
+import ua.uateacher.common.domain.TaskGenerationStatus;
 import ua.uateacher.persistence.jpa.entity.GenerationRequest;
 
 public interface GenerationRequestRepository extends JpaRepository<GenerationRequest, UUID> {
@@ -24,5 +24,5 @@ public interface GenerationRequestRepository extends JpaRepository<GenerationReq
             """)
     List<GenerationRequest> findRecent(UUID householdId, UUID studentId);
 
-    List<GenerationRequest> findByStatus(GenerationStatus status);
+    List<GenerationRequest> findByStatus(TaskGenerationStatus status);
 }

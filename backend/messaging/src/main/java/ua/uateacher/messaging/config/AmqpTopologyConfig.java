@@ -44,10 +44,15 @@ public class AmqpTopologyConfig {
     @Bean
     Declarables workQueues() {
         Queue generate = consumerQueue(Topology.TASK_GENERATE_QUEUE);
+        Queue evaluated = consumerQueue(Topology.WORK_EVALUATION_QUEUE);
         return new Declarables(
                 generate,
                 BindingBuilder.bind(generate)
                         .to(new TopicExchange(Topology.JOBS, true, false))
-                        .with(MessageTypes.TASK_GENERATE));
+                        .with(MessageTypes.TASK_GENERATE),
+                evaluated,
+                BindingBuilder.bind(evaluated)
+                        .to(new TopicExchange(Topology.EVENTS, true, false))
+                        .with(MessageTypes.EVALUATION_COMPLETED));
     }
 }

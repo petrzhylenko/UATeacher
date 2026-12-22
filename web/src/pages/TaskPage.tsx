@@ -58,6 +58,28 @@ export function TaskPage() {
           </li>
         ))}
       </ol>
+      {data.attempts.length > 0 && (
+        <>
+          <h3>{t('tasks.attempts')}</h3>
+          {data.attempts.map((a) => (
+            <section key={a.attemptId} className="attempt-review">
+              <h4>
+                {t('tasks.attemptNo', { n: a.attemptNo })} ·{' '}
+                {t(`attemptStatus.${a.status}`, { defaultValue: a.status })}
+                {a.submittedAt && <> · {new Date(a.submittedAt).toLocaleString('uk-UA')}</>}
+              </h4>
+              <ol>
+                {data.items.map((item) => {
+                  const r = a.responses.find((x) => x.itemId === item.id);
+                  return (
+                    <li key={item.id}>{r ? formatAnswer(item, r.answer) : <em>{t('tasks.noAnswer')}</em>}</li>
+                  );
+                })}
+              </ol>
+            </section>
+          ))}
+        </>
+      )}
       <h3>{t('tasks.history')}</h3>
       <ul className="history">
         {data.history.map((h) => (
@@ -123,4 +145,14 @@ function AnswerText({ item }: { item: Item }) {
       </>
     );
   return null;
+}
+
+/** The student's answer as text: chosen options by text, the order, the blanks, the number or the text. */
+export function formatAnswer(item: Item, a: Schemas['ItemAnswer']): string {
+  const options = item.options ?? [];
+  if (a.selectedOptions?.length) return a.selectedOptions.map((i) => options[i] ?? `#${i}`).join('; ');
+  if (a.order?.length) return a.order.map((i) => options[i] ?? `#${i}`).join(' → ');
+  if (a.blanks?.length) return a.blanks.join(' | ');
+  if (a.number !== undefined && a.number !== null) return String(a.number);
+  return a.text ?? '';
 }

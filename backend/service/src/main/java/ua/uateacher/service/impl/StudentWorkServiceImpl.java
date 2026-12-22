@@ -14,7 +14,10 @@ import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import ua.uateacher.common.domain.ActorType;
+import ua.uateacher.common.domain.AttemptStatus;
 import ua.uateacher.common.domain.BoardStatus;
+import ua.uateacher.common.domain.TaskStateMachine;
 import ua.uateacher.common.domain.TaskStatus;
 import ua.uateacher.common.security.RequestContext;
 import ua.uateacher.contract.student.model.BoardCounts;
@@ -25,10 +28,12 @@ import ua.uateacher.contract.student.model.TaskMaterialRef;
 import ua.uateacher.persistence.jpa.entity.LearningMaterial;
 import ua.uateacher.persistence.jpa.entity.LearningTask;
 import ua.uateacher.persistence.jpa.entity.SubjectBoard;
+import ua.uateacher.persistence.jpa.entity.TaskAttempt;
 import ua.uateacher.persistence.jpa.entity.TaskItem;
 import ua.uateacher.persistence.jpa.repository.LearningMaterialRepository;
 import ua.uateacher.persistence.jpa.repository.LearningTaskRepository;
 import ua.uateacher.persistence.jpa.repository.SubjectBoardRepository;
+import ua.uateacher.persistence.jpa.repository.TaskAttemptRepository;
 import ua.uateacher.persistence.jpa.repository.TaskItemRepository;
 import ua.uateacher.service.StudentWorkService;
 import ua.uateacher.service.mapper.WorkMapper;
@@ -53,6 +58,7 @@ public class StudentWorkServiceImpl implements StudentWorkService {
     private final LearningTaskRepository tasks;
     private final TaskItemRepository items;
     private final LearningMaterialRepository materials;
+    private final TaskAttemptRepository attempts;
     private final WorkMapper mapper;
 
     @Override
@@ -101,6 +107,15 @@ public class StudentWorkServiceImpl implements StudentWorkService {
                 .sorted(Comparator.comparingInt(LearningMaterial::getOrdinal))
                 .map(m -> new TaskMaterialRef(m.getId(), m.getKind().name(), m.getTitle(), m.getLabel()))
                 .toList();
+        UUID currentAttempt = t.getStatus() == TaskStatus.IN_PROGRESS
+                ? attempts.findByTaskIdAndStatus(t.getId(), AttemptStatus.DRAFT)
+                        .map(TaskAttempt::getId)
+                        .orElse(null)
+                : null;
+        List<StudentTaskResponse.AllowedActionsEnum> actions = new ArrayList<>();
+        if (TaskStateMachine.allowed(t.getStatus(), TaskStatus.IN_PROGRESS, ActorType.STUDENT))
+            actions.add(StudentTaskResponse.AllowedActionsEnum.START);
+        if (java.util.Objects.nonNull(currentAttempt)) actions.add(StudentTaskResponse.AllowedActionsEnum.CONTINUE);
         return new StudentTaskResponse(
                 mapper.card(t, taskItems.size()),
                 t.getBoardId(),
@@ -110,7 +125,8 @@ public class StudentWorkServiceImpl implements StudentWorkService {
                 t.getLearningObjectives().values(),
                 mapper.studentItems(taskItems),
                 refs,
-                List.of()); // START and SUBMIT arrive with attempts (S-08.4); until then the task is read-only
+                currentAttempt,
+                actions);
     }
 
     private static UUID studentId() {

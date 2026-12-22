@@ -27,10 +27,10 @@ import tools.jackson.databind.json.JsonMapper;
 import ua.uateacher.common.domain.Actor;
 import ua.uateacher.common.domain.AuditEntry;
 import ua.uateacher.common.domain.BoardStatus;
-import ua.uateacher.common.domain.GenerationStatus;
 import ua.uateacher.common.domain.ItemType;
 import ua.uateacher.common.domain.MaterialKind;
 import ua.uateacher.common.domain.StringList;
+import ua.uateacher.common.domain.TaskGenerationStatus;
 import ua.uateacher.common.domain.TaskMode;
 import ua.uateacher.common.domain.TaskOrigin;
 import ua.uateacher.common.domain.TaskStatus;
@@ -39,7 +39,6 @@ import ua.uateacher.common.security.RequestContext;
 import ua.uateacher.common.util.Ids;
 import ua.uateacher.contract.model.TaskGenerationRequest;
 import ua.uateacher.contract.model.TaskGenerationResponse;
-import ua.uateacher.contract.model.TaskGenerationStatus;
 import ua.uateacher.messaging.producer.TaskEventProducer;
 import ua.uateacher.messaging.producer.TaskJobProducer;
 import ua.uateacher.persistence.jpa.entity.GenerationRequest;
@@ -122,7 +121,7 @@ public class TaskGenerationServiceImpl implements TaskGenerationService {
                 .origin(TaskOrigin.PARENT_REQUEST)
                 .difficulty(c.difficulty())
                 .requestedBy(RequestContext.actor())
-                .status(GenerationStatus.QUEUED)
+                .status(TaskGenerationStatus.QUEUED)
                 .build());
         jobs.requestGeneration(r.getId());
         audit.record(AuditEntry.of(
@@ -195,7 +194,7 @@ public class TaskGenerationServiceImpl implements TaskGenerationService {
             log.warn("Generation job {} for unknown request {}: ignored", messageId, requestId);
             return null;
         }
-        if (r.getStatus() != GenerationStatus.QUEUED) {
+        if (r.getStatus() != TaskGenerationStatus.QUEUED) {
             log.info("Generation job {}: request {} is {}, not QUEUED: ignored", messageId, requestId, r.getStatus());
             return null;
         }
@@ -208,7 +207,7 @@ public class TaskGenerationServiceImpl implements TaskGenerationService {
                         .orElseThrow(() -> new GenerationFailedException("NO_ACTIVE_RUBRIC", "No active rubric"));
         List<String> criteria = criterionCodes(rubric);
         TaskContextPack pack = contexts.build(enrollment, lesson, r.getDifficulty());
-        r.setStatus(GenerationStatus.RUNNING);
+        r.setStatus(TaskGenerationStatus.RUNNING);
         requests.save(r);
         log.info(
                 "Generation request {} RUNNING (lesson {}, {} competencies)",
@@ -237,7 +236,7 @@ public class TaskGenerationServiceImpl implements TaskGenerationService {
 
     private void accept(UUID requestId, Prepared p, TaskGenerator.Accepted a) {
         GenerationRequest r = requests.findLockedById(requestId).orElseThrow();
-        if (r.getStatus() != GenerationStatus.RUNNING) {
+        if (r.getStatus() != TaskGenerationStatus.RUNNING) {
             log.warn("Generation request {} is {} after generation: result dropped", requestId, r.getStatus());
             return;
         }
@@ -314,7 +313,7 @@ public class TaskGenerationServiceImpl implements TaskGenerationService {
                 task.getEstimatedMinutes()));
         transitions.transition(task, TaskStatus.TO_DO, ACTOR, TransitionReason.SCHEDULED, null);
 
-        r.setStatus(GenerationStatus.SUCCEEDED);
+        r.setStatus(TaskGenerationStatus.SUCCEEDED);
         r.setTaskId(task.getId());
         r.setFinishedAt(clock.instant());
         requests.save(r);
@@ -391,8 +390,8 @@ public class TaskGenerationServiceImpl implements TaskGenerationService {
 
     private void fail(UUID requestId, String code) {
         tx.executeWithoutResult(s -> requests.findLockedById(requestId).ifPresent(r -> {
-            if (r.getStatus() == GenerationStatus.SUCCEEDED || r.getStatus() == GenerationStatus.FAILED) return;
-            r.setStatus(GenerationStatus.FAILED);
+            if (r.getStatus() == TaskGenerationStatus.SUCCEEDED || r.getStatus() == TaskGenerationStatus.FAILED) return;
+            r.setStatus(TaskGenerationStatus.FAILED);
             r.setErrorCode(code);
             r.setFinishedAt(clock.instant());
             requests.save(r);
@@ -404,9 +403,9 @@ public class TaskGenerationServiceImpl implements TaskGenerationService {
     @EventListener(ApplicationReadyEvent.class)
     public void failInterrupted() {
         Integer n = tx.execute(s -> {
-            List<GenerationRequest> running = requests.findByStatus(GenerationStatus.RUNNING);
+            List<GenerationRequest> running = requests.findByStatus(TaskGenerationStatus.RUNNING);
             running.forEach(r -> {
-                r.setStatus(GenerationStatus.FAILED);
+                r.setStatus(TaskGenerationStatus.FAILED);
                 r.setErrorCode("INTERRUPTED");
                 r.setFinishedAt(clock.instant());
             });
@@ -425,7 +424,7 @@ public class TaskGenerationServiceImpl implements TaskGenerationService {
     private static TaskGenerationResponse response(GenerationRequest r, String lessonTitle) {
         return new TaskGenerationResponse(
                 r.getId(),
-                TaskGenerationStatus.valueOf(r.getStatus().name()),
+                r.getStatus(),
                 r.getStudentId(),
                 r.getEnrollmentId(),
                 r.getLessonMaterialId(),

@@ -40,7 +40,16 @@ class DomainEnumsMatchContractTest {
                 "OnboardingRunStatus",
                 "OnboardingStepStatus",
                 "ConsentType",
-                "AvailabilityKind");
+                "AvailabilityKind",
+                "EnrollmentStatus",
+                "TaskStatus",
+                "TaskType",
+                "TaskMode",
+                "TaskOrigin",
+                "ItemType",
+                "CheckMode",
+                "TaskGenerationStatus",
+                "AttemptStatus");
     }
 
     @ParameterizedTest

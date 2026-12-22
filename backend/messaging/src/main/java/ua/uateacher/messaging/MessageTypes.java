@@ -29,4 +29,8 @@ public class MessageTypes {
     public static final String TASK_CREATED = "work.task.created";
     /** Event: a task changed status (ARCH-07 §7). */
     public static final String TASK_STATUS_CHANGED = "work.task.statusChanged";
+    /** Event: the student submitted an attempt; assessment evaluates it (ARCH-07 §7). */
+    public static final String TASK_SUBMITTED = "work.task.submitted";
+    /** Event: an evaluation finished with PASS or FAIL (D-48); work moves the task. */
+    public static final String EVALUATION_COMPLETED = "assessment.evaluation.completed";
 }
