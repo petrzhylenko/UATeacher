@@ -22,11 +22,24 @@ describe('Ukrainian strings', () => {
       'INVALID_TOTP',
       'LOGIN_LOCKED',
       'CSRF_INVALID',
+      'TRANSITION_NOT_ALLOWED',
+      'TRANSITION_FORBIDDEN',
+      'NO_ACTIVE_RUBRIC',
       'INTERNAL_ERROR',
     ];
     for (const c of codes) expect(uk.errors).toHaveProperty(c);
     for (const s of ['UPLOADED', 'PROCESSING', 'EXTRACTED', 'IN_REVIEW', 'ACTIVE', 'SUPERSEDED', 'FAILED']) {
       expect(uk.versionStatus).toHaveProperty(s);
     }
+    for (const c of [
+      'GENERATION_INVALID',
+      'NO_ACTIVE_RUBRIC',
+      'AI_UNAVAILABLE',
+      'AI_REFUSED',
+      'AI_ERROR',
+      'INTERRUPTED',
+      'STORE_FAILED',
+    ])
+      expect(uk.tasks.generationError).toHaveProperty(c);
   });
 });

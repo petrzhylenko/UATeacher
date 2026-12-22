@@ -23,4 +23,10 @@ public class MessageTypes {
     public static final String STUDENT_ONBOARDED = "profile.student.onboarded";
     /** Event: a parent granted a consent for the student. */
     public static final String CONSENT_GRANTED = "profile.consent.granted";
+    /** Job: generate one learning task for a generation request (ARCH-07 §9, P8). */
+    public static final String TASK_GENERATE = "work.task.generate";
+    /** Event: a task was created in BACKLOG (ARCH-07 §7). */
+    public static final String TASK_CREATED = "work.task.created";
+    /** Event: a task changed status (ARCH-07 §7). */
+    public static final String TASK_STATUS_CHANGED = "work.task.statusChanged";
 }

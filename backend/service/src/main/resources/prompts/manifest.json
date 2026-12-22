@@ -22,5 +22,13 @@
       "schema": null,
       "sha256": "9d3aeef8ef803eb4c660259f2e22acb0b69153f4f2cf83b9ce23128f007c775d"
     }
+  },
+  "generate-task": {
+    "v1": {
+      "agent": "TEACHER",
+      "purpose": "GENERATE_TASK",
+      "schema": "ai/generated-task.v1.schema.json",
+      "sha256": "38563aaf6a795f34da38d099fff1c6ee85f79e83d52c08e7f7a56ab3d8c55073"
+    }
   }
 }

@@ -18,6 +18,8 @@ tags:
   - name: Parent
   - name: Admin
   - name: Onboarding
+  - name: Students
+  - name: Work
 
 paths:
   # ------------------------------------------------------------------ authentication (ARCH-06 §4.2, D-102)
@@ -663,6 +665,79 @@ paths:
         '200':
           description: OK
           content: {application/json: {schema: {$ref: '#/components/schemas/ConsentCatalogResponse'}}}
+        default: {$ref: '#/components/responses/Problem'}
+
+  # ------------------------------------------------------------------ students and learning work (E-08, D-103)
+  /students:
+    get:
+      tags: [Students]
+      operationId: listStudents
+      summary: The household's students with their enrollments
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {type: array, items: {$ref: '#/components/schemas/HouseholdStudentResponse'}}
+        default: {$ref: '#/components/responses/Problem'}
+  /students/{id}/task-generations:
+    parameters: [{$ref: '#/components/parameters/Id'}]
+    get:
+      tags: [Work]
+      operationId: listTaskGenerations
+      summary: Recent task generation requests of the student, newest first
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {type: array, items: {$ref: '#/components/schemas/TaskGenerationResponse'}}
+        default: {$ref: '#/components/responses/Problem'}
+    post:
+      tags: [Work]
+      operationId: requestTaskGeneration
+      summary: Ask the teacher agent for a task on a lesson; runs as a job (P8 first cut, D-103)
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/TaskGenerationRequest'}}}
+      responses:
+        '202':
+          description: Queued
+          content: {application/json: {schema: {$ref: '#/components/schemas/TaskGenerationResponse'}}}
+        default: {$ref: '#/components/responses/Problem'}
+  /task-generations/{id}:
+    parameters: [{$ref: '#/components/parameters/Id'}]
+    get:
+      tags: [Work]
+      operationId: getTaskGeneration
+      responses:
+        '200':
+          description: OK
+          content: {application/json: {schema: {$ref: '#/components/schemas/TaskGenerationResponse'}}}
+        default: {$ref: '#/components/responses/Problem'}
+  /students/{id}/tasks:
+    parameters: [{$ref: '#/components/parameters/Id'}]
+    get:
+      tags: [Work]
+      operationId: listStudentTasks
+      summary: The student's tasks, newest first
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {type: array, items: {$ref: '#/components/schemas/TaskSummaryResponse'}}
+        default: {$ref: '#/components/responses/Problem'}
+  /tasks/{id}:
+    parameters: [{$ref: '#/components/parameters/Id'}]
+    get:
+      tags: [Work]
+      operationId: getTask
+      summary: A task with its items, answer keys and status history (OQ-31)
+      responses:
+        '200':
+          description: OK
+          content: {application/json: {schema: {$ref: '#/components/schemas/ParentTaskDetailResponse'}}}
         default: {$ref: '#/components/responses/Problem'}
 
 components:
@@ -1356,3 +1431,131 @@ components:
       properties:
         consents: {type: array, items: {$ref: '#/components/schemas/ConsentInfo'}}
         dataNoticeVersion: {type: string}
+
+    # ---------------------------------------------------------------- students and learning work (E-08)
+    EnrollmentStatus:
+      type: string
+      enum: [PENDING_CURRICULUM, ACTIVE, PAUSED, COMPLETED]
+    StudentEnrollmentResponse:
+      type: object
+      required: [enrollmentId, subjectCode, subjectName, grade, status]
+      properties:
+        enrollmentId: {type: string, format: uuid}
+        subjectCode: {type: string}
+        subjectName: {type: string}
+        grade: {type: integer}
+        status: {$ref: '#/components/schemas/EnrollmentStatus'}
+        textbookDocumentId: {type: string, format: uuid}
+    HouseholdStudentResponse:
+      type: object
+      required: [studentId, firstName, grade, enrollments]
+      properties:
+        studentId: {type: string, format: uuid}
+        firstName: {type: string}
+        grade: {type: integer}
+        enrollments: {type: array, items: {$ref: '#/components/schemas/StudentEnrollmentResponse'}}
+    TaskGenerationRequest:
+      type: object
+      required: [enrollmentId, lessonMaterialId]
+      properties:
+        enrollmentId: {type: string, format: uuid}
+        lessonMaterialId: {type: string, format: uuid, description: An ACTIVE lesson of the enrollment's subject}
+        difficulty: {type: integer, minimum: 1, maximum: 5, default: 3}
+    TaskGenerationStatus:
+      type: string
+      enum: [QUEUED, RUNNING, SUCCEEDED, FAILED]
+    TaskGenerationResponse:
+      type: object
+      required: [id, status, studentId, enrollmentId, lessonMaterialId, lessonTitle, difficulty, createdAt]
+      properties:
+        id: {type: string, format: uuid}
+        status: {$ref: '#/components/schemas/TaskGenerationStatus'}
+        studentId: {type: string, format: uuid}
+        enrollmentId: {type: string, format: uuid}
+        lessonMaterialId: {type: string, format: uuid}
+        lessonTitle: {type: string}
+        difficulty: {type: integer}
+        errorCode: {type: string, description: 'Set when FAILED, e.g. GENERATION_INVALID, NO_ACTIVE_RUBRIC, AI_UNAVAILABLE'}
+        taskId: {type: string, format: uuid}
+        createdAt: {type: string, format: date-time}
+        finishedAt: {type: string, format: date-time}
+    TaskStatus:
+      type: string
+      enum: [BACKLOG, TO_DO, IN_PROGRESS, REVIEW, REWORK, DONE, BLOCKED, CANCELLED]
+    TaskType:
+      type: string
+      enum: [LESSON_EXERCISE, HOMEWORK, REMEDIAL, REVIEW, EXAM, READING]
+    TaskMode:
+      type: string
+      enum: [TRAINER, EXAMINER]
+    TaskOrigin:
+      type: string
+      enum: [PLANNER, REMEDIAL, DIAGNOSTIC_FOLLOWUP, PARENT_REQUEST]
+    ItemType:
+      type: string
+      enum: [FREE_TEXT, SINGLE_CHOICE, MULTI_CHOICE, FILL_BLANK, ORDERING, MATCHING, NUMERIC, DICTATION, VOICE_ANSWER, READ_ALOUD, PHOTO_WORK]
+    CheckMode:
+      type: string
+      enum: [DETERMINISTIC, AI, HYBRID]
+    TaskSummaryResponse:
+      type: object
+      required: [taskId, boardId, subjectCode, title, taskType, mode, origin, status, difficulty, estimatedMinutes, itemCount, createdAt]
+      properties:
+        taskId: {type: string, format: uuid}
+        boardId: {type: string, format: uuid}
+        subjectCode: {type: string}
+        title: {type: string}
+        taskType: {$ref: '#/components/schemas/TaskType'}
+        mode: {$ref: '#/components/schemas/TaskMode'}
+        origin: {$ref: '#/components/schemas/TaskOrigin'}
+        status: {$ref: '#/components/schemas/TaskStatus'}
+        difficulty: {type: integer}
+        estimatedMinutes: {type: integer}
+        itemCount: {type: integer}
+        deadline: {type: string, format: date-time}
+        createdAt: {type: string, format: date-time}
+    TaskAnswerKey:
+      description: The fields of the item's type are set
+      type: object
+      properties:
+        correctOptions: {type: array, items: {type: integer}, description: 'Choice items, 0-based'}
+        order: {type: array, items: {type: integer}, description: 'ORDERING: option indices in the right order'}
+        blankAnswers: {type: array, items: {type: array, items: {type: string}}, description: 'FILL_BLANK: accepted answers per blank'}
+        numericAnswer: {type: number}
+        tolerance: {type: number}
+        referenceAnswer: {type: string, description: 'FREE_TEXT: a model answer for the evaluator'}
+    ParentTaskItemResponse:
+      type: object
+      required: [id, ordinal, itemType, checkMode, points, text]
+      properties:
+        id: {type: string, format: uuid}
+        ordinal: {type: integer}
+        itemType: {$ref: '#/components/schemas/ItemType'}
+        checkMode: {$ref: '#/components/schemas/CheckMode'}
+        points: {type: number}
+        text: {type: string}
+        options: {type: array, items: {type: string}}
+        blankCount: {type: integer}
+        sourceLabel: {type: string}
+        answerKey: {$ref: '#/components/schemas/TaskAnswerKey'}
+    TaskHistoryEntryResponse:
+      type: object
+      required: [toStatus, actorType, reason, occurredAt]
+      properties:
+        fromStatus: {$ref: '#/components/schemas/TaskStatus'}
+        toStatus: {$ref: '#/components/schemas/TaskStatus'}
+        actorType: {type: string}
+        reason: {type: string}
+        occurredAt: {type: string, format: date-time}
+    ParentTaskDetailResponse:
+      type: object
+      required: [task, description, instructions, learningObjectives, competencies, items, history]
+      properties:
+        task: {$ref: '#/components/schemas/TaskSummaryResponse'}
+        description: {type: string}
+        instructions: {type: string}
+        learningObjectives: {type: array, items: {type: string}}
+        promptVersion: {type: string}
+        competencies: {type: array, items: {$ref: '#/components/schemas/CompetencyRefResponse'}}
+        items: {type: array, items: {$ref: '#/components/schemas/ParentTaskItemResponse'}}
+        history: {type: array, items: {$ref: '#/components/schemas/TaskHistoryEntryResponse'}}

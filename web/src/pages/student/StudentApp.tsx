@@ -1,11 +1,14 @@
 import { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
+import { Route, Routes } from 'react-router';
 import { ApiError, call, SESSION_LOST, studentClient } from '../../api/client';
 import { ErrorMessage } from '../../components/ErrorMessage';
 import { useLoad } from '../../components/useLoad';
+import { StudentBoard, StudentBoards } from './StudentBoards';
 import { StudentLoginPage } from './StudentLoginPage';
+import { StudentTask } from './StudentTask';
 
-/** The student app (served on the student connector): login, then the home page. Tasks come with E-08. */
+/** The student app (served on the student connector): login, then the subject boards and tasks (E-08). */
 export function StudentApp() {
   const { t } = useTranslation();
   const me = useLoad(() => call(studentClient.GET('/me')), []);
@@ -31,8 +34,12 @@ export function StudentApp() {
         </button>
       </header>
       <main>
-        <p>{t('student.gradeLine', { grade: me.data.grade })}</p>
-        <p className="muted">{t('student.noTasksYet')}</p>
+        <p className="muted">{t('student.gradeLine', { grade: me.data.grade })}</p>
+        <Routes>
+          <Route path="/student/boards/:id" element={<StudentBoard />} />
+          <Route path="/student/tasks/:id" element={<StudentTask />} />
+          <Route path="*" element={<StudentBoards emptyText={t('student.noTasksYet')} />} />
+        </Routes>
       </main>
     </div>
   );

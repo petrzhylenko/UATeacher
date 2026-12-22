@@ -1,5 +1,6 @@
 package ua.uateacher.persistence.jpa.repository;
 
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -11,4 +12,6 @@ public interface StudentRepository extends JpaRepository<Student, UUID>, WithIns
     Optional<Student> findByUserAccountId(UUID userAccountId);
 
     Optional<Student> findByIdAndHouseholdId(UUID id, UUID householdId);
+
+    List<Student> findByHouseholdIdOrderByCreatedAt(UUID householdId);
 }

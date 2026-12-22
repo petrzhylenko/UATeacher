@@ -1,0 +1,38 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:uateacher:ai:generated-task:v1",
+  "title": "Generated learning task (GENERATE_TASK v1)",
+  "description": "One task proposal with items and answer keys; validated by code before it is accepted (T-08.3.2).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["title", "description", "instructions", "learningObjectives", "estimatedMinutes", "items"],
+  "properties": {
+    "title": { "type": "string" },
+    "description": { "type": "string" },
+    "instructions": { "type": "string" },
+    "learningObjectives": { "type": "array", "items": { "type": "string" } },
+    "estimatedMinutes": { "type": "integer" },
+    "items": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["type", "text", "options", "correctOptions", "blankAnswers", "numericAnswer", "tolerance",
+          "referenceAnswer", "points", "competencyRefs", "sourceLabel"],
+        "properties": {
+          "type": { "type": "string", "enum": ["SINGLE_CHOICE", "MULTI_CHOICE", "FILL_BLANK", "NUMERIC", "ORDERING", "FREE_TEXT"] },
+          "text": { "type": "string", "description": "What the student sees; FILL_BLANK marks each blank with ___" },
+          "options": { "type": "array", "items": { "type": "string" }, "description": "Choices, or ORDERING elements in shuffled order" },
+          "correctOptions": { "type": "array", "items": { "type": "integer" }, "description": "0-based: correct choices, or ORDERING indices in the right order" },
+          "blankAnswers": { "type": "array", "items": { "type": "array", "items": { "type": "string" } }, "description": "FILL_BLANK: accepted answers per blank" },
+          "numericAnswer": { "type": ["number", "null"] },
+          "tolerance": { "type": "number" },
+          "referenceAnswer": { "type": "string", "description": "FREE_TEXT: a model answer for the evaluator; otherwise empty" },
+          "points": { "type": "integer" },
+          "competencyRefs": { "type": "array", "items": { "type": "string" } },
+          "sourceLabel": { "type": "string", "description": "Textbook exercise number when adapted from one, or empty" }
+        }
+      }
+    }
+  }
+}

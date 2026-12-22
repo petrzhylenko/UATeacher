@@ -12,6 +12,8 @@ import { MaterialPage } from './pages/MaterialPage';
 import { MaterialsPage } from './pages/MaterialsPage';
 import { OnboardingPage } from './pages/OnboardingPage';
 import { ReviewPage } from './pages/ReviewPage';
+import { TaskPage } from './pages/TaskPage';
+import { TasksPage } from './pages/TasksPage';
 import { StudentApp } from './pages/student/StudentApp';
 
 /** One SPA for both connectors (ARCH-06 §2): /student/* is the student app, everything else the console. */
@@ -48,6 +50,7 @@ function ParentConsole() {
           </NavLink>
           <NavLink to="/curricula">{t('nav.curricula')}</NavLink>
           <NavLink to="/materials">{t('nav.materials')}</NavLink>
+          <NavLink to="/tasks">{t('nav.tasks')}</NavLink>
         </nav>
         <button
           type="button"
@@ -67,6 +70,8 @@ function ParentConsole() {
           <Route path="/curriculum-versions/:id" element={<CurriculumVersionPage />} />
           <Route path="/materials" element={<MaterialsPage />} />
           <Route path="/materials/:id" element={<MaterialPage />} />
+          <Route path="/tasks" element={<TasksPage />} />
+          <Route path="/tasks/:id" element={<TaskPage />} />
         </Routes>
       </main>
     </div>

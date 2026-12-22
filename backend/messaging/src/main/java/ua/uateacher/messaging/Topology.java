@@ -12,4 +12,7 @@ public class Topology {
 
     /** Consumer queue of {@link MessageTypes#DOCUMENT_PROCESS}. */
     public static final String DOCUMENT_PROCESS_QUEUE = "content.document-process";
+
+    /** Consumer queue of {@link MessageTypes#TASK_GENERATE}. */
+    public static final String TASK_GENERATE_QUEUE = "work.task-generate";
 }

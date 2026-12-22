@@ -62,6 +62,12 @@ public enum ErrorCode {
     FORBIDDEN(HttpStatus.FORBIDDEN, "Not allowed"),
     CSRF_INVALID(HttpStatus.FORBIDDEN, "Missing or invalid CSRF token"),
 
+    // learning work (ARCH-01 §7, E-08)
+    TRANSITION_NOT_ALLOWED(CONFLICT, "A task cannot move from %s to %s"),
+    TRANSITION_FORBIDDEN(HttpStatus.FORBIDDEN, "%s may not move a task from %s to %s"),
+    NO_ACTIVE_RUBRIC(CONFLICT, "No active rubric for this subject and task type"),
+    GENERATION_FAILED(CONFLICT, "Task generation failed"),
+
     // admin
     DEAD_LETTER_RESOLVED(CONFLICT, "Dead letter %s is already resolved");
 

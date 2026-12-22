@@ -10,6 +10,7 @@ servers:
 tags:
   - name: StudentAuth
   - name: Student
+  - name: StudentWork
 
 paths:
   /auth/login:
@@ -44,7 +45,46 @@ paths:
           content: {application/json: {schema: {$ref: '#/components/schemas/StudentMeResponse'}}}
         default: {$ref: '#/components/responses/Problem'}
 
+  /boards:
+    get:
+      tags: [StudentWork]
+      operationId: listBoards
+      summary: Subject boards with task counts per column (ARCH-06 §5)
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {type: array, items: {$ref: '#/components/schemas/BoardResponse'}}
+        default: {$ref: '#/components/responses/Problem'}
+  /boards/{id}/tasks:
+    parameters: [{$ref: '#/components/parameters/Id'}]
+    get:
+      tags: [StudentWork]
+      operationId: listBoardTasks
+      summary: Task cards of a board; tasks still in BACKLOG and cancelled tasks are not shown
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {type: array, items: {$ref: '#/components/schemas/TaskCardResponse'}}
+        default: {$ref: '#/components/responses/Problem'}
+  /tasks/{id}:
+    parameters: [{$ref: '#/components/parameters/Id'}]
+    get:
+      tags: [StudentWork]
+      operationId: getStudentTask
+      summary: A task with its items; never answer keys
+      responses:
+        '200':
+          description: OK
+          content: {application/json: {schema: {$ref: '#/components/schemas/StudentTaskResponse'}}}
+        default: {$ref: '#/components/responses/Problem'}
+
 components:
+  parameters:
+    Id: {name: id, in: path, required: true, schema: {type: string, format: uuid}}
   responses:
     Problem:
       description: Error (RFC 9457 problem details)
@@ -87,3 +127,77 @@ components:
         grade: {type: integer}
         timezone: {type: string}
         locale: {type: string}
+    TaskStatus:
+      type: string
+      enum: [BACKLOG, TO_DO, IN_PROGRESS, REVIEW, REWORK, DONE, BLOCKED, CANCELLED]
+    TaskMode:
+      type: string
+      enum: [TRAINER, EXAMINER]
+    BoardCounts:
+      type: object
+      required: [toDo, inProgress, review, rework, done, blocked]
+      properties:
+        toDo: {type: integer}
+        inProgress: {type: integer}
+        review: {type: integer}
+        rework: {type: integer}
+        done: {type: integer}
+        blocked: {type: integer}
+    BoardResponse:
+      type: object
+      required: [boardId, subjectCode, subjectName, readOnly, counts]
+      properties:
+        boardId: {type: string, format: uuid}
+        subjectCode: {type: string}
+        subjectName: {type: string}
+        readOnly: {type: boolean}
+        counts: {$ref: '#/components/schemas/BoardCounts'}
+    TaskCardResponse:
+      type: object
+      required: [taskId, title, taskType, mode, status, difficulty, estimatedMinutes, itemCount]
+      properties:
+        taskId: {type: string, format: uuid}
+        title: {type: string}
+        taskType: {type: string}
+        mode: {$ref: '#/components/schemas/TaskMode'}
+        status: {$ref: '#/components/schemas/TaskStatus'}
+        difficulty: {type: integer}
+        estimatedMinutes: {type: integer}
+        itemCount: {type: integer}
+        deadline: {type: string, format: date-time}
+    StudentTaskItem:
+      description: What the student sees of an item; the answer key never leaves the server
+      type: object
+      required: [id, ordinal, itemType, text, points]
+      properties:
+        id: {type: string, format: uuid}
+        ordinal: {type: integer}
+        itemType: {type: string}
+        text: {type: string, description: FILL_BLANK marks each blank with ___}
+        options: {type: array, items: {type: string}}
+        blankCount: {type: integer}
+        points: {type: number}
+    TaskMaterialRef:
+      type: object
+      required: [materialId, kind, title]
+      properties:
+        materialId: {type: string, format: uuid}
+        kind: {type: string}
+        title: {type: string}
+        label: {type: string}
+    StudentTaskResponse:
+      type: object
+      required: [card, boardId, subjectName, description, instructions, learningObjectives, items, materials, allowedActions]
+      properties:
+        card: {$ref: '#/components/schemas/TaskCardResponse'}
+        boardId: {type: string, format: uuid}
+        subjectName: {type: string}
+        description: {type: string}
+        instructions: {type: string}
+        learningObjectives: {type: array, items: {type: string}}
+        items: {type: array, items: {$ref: '#/components/schemas/StudentTaskItem'}}
+        materials: {type: array, items: {$ref: '#/components/schemas/TaskMaterialRef'}}
+        allowedActions:
+          description: Commands the student may send now (START arrives with attempts, S-08.4)
+          type: array
+          items: {type: string, enum: [START, SUBMIT]}

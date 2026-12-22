@@ -40,4 +40,14 @@ public class AmqpTopologyConfig {
                         .to(new TopicExchange(Topology.JOBS, true, false))
                         .with(MessageTypes.DOCUMENT_PROCESS));
     }
+
+    @Bean
+    Declarables workQueues() {
+        Queue generate = consumerQueue(Topology.TASK_GENERATE_QUEUE);
+        return new Declarables(
+                generate,
+                BindingBuilder.bind(generate)
+                        .to(new TopicExchange(Topology.JOBS, true, false))
+                        .with(MessageTypes.TASK_GENERATE));
+    }
 }
