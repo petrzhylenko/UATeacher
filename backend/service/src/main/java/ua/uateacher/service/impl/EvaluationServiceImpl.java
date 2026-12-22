@@ -30,6 +30,7 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.ObjectNode;
+import ua.uateacher.common.domain.Actor;
 import ua.uateacher.common.domain.AttemptStatus;
 import ua.uateacher.common.domain.AuditEntry;
 import ua.uateacher.common.domain.CheckMode;
@@ -536,12 +537,15 @@ public class EvaluationServiceImpl implements EvaluationService {
 
     @EventListener(ApplicationReadyEvent.class)
     public void failInterrupted() {
-        tx.executeWithoutResult(s -> evaluations
-                .findByStatus(EvaluationStatus.PENDING)
-                .forEach(e -> {
-                    log.warn("Evaluation {} was PENDING at startup: interrupted", e.getId());
-                    markFailed(e, "INTERRUPTED", List.of());
-                }));
+        // no request at startup: the outbox needs a context, so each one runs as the system in its household
+        for (Evaluation pending : evaluations.findByStatus(EvaluationStatus.PENDING))
+            RequestContext.runAs(
+                    new RequestContext.Context(Actor.system("assessment"), pending.getHouseholdId(), Ids.next()),
+                    () -> tx.executeWithoutResult(s -> {
+                        Evaluation e = evaluations.findById(pending.getId()).orElseThrow();
+                        log.warn("Evaluation {} was PENDING at startup: interrupted", e.getId());
+                        markFailed(e, "INTERRUPTED", List.of());
+                    }));
     }
 
     // ------------------------------------------------------------------ parent retry

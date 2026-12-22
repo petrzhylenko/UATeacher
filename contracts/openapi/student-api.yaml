@@ -8,6 +8,7 @@ info:
 servers:
   - url: /api/student
 tags:
+  - name: StudentKnowledge
   - name: StudentAuth
   - name: Student
   - name: StudentWork
@@ -156,6 +157,31 @@ paths:
           content: {application/json: {schema: {$ref: '#/components/schemas/StudentEvaluationResponse'}}}
         default: {$ref: '#/components/responses/Problem'}
 
+  /knowledge-map:
+    get:
+      tags: [StudentKnowledge]
+      operationId: getMyKnowledgeMap
+      summary: The student's own knowledge map
+      parameters:
+        - {name: subjectId, in: query, required: false, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: OK
+          content: {application/json: {schema: {$ref: '#/components/schemas/KnowledgeMapResponse'}}}
+        default: {$ref: '#/components/responses/Problem'}
+  /competencies/{competencyId}:
+    parameters:
+      - {name: competencyId, in: path, required: true, schema: {type: string, format: uuid}}
+    get:
+      tags: [StudentKnowledge]
+      operationId: getMyCompetencyMastery
+      summary: The student's mastery of one competency and why
+      responses:
+        '200':
+          description: OK
+          content: {application/json: {schema: {$ref: '#/components/schemas/CompetencyMasteryResponse'}}}
+        default: {$ref: '#/components/responses/Problem'}
+
 components:
   parameters:
     Id: {name: id, in: path, required: true, schema: {type: string, format: uuid}}
@@ -165,6 +191,109 @@ components:
       content: {application/problem+json: {schema: {$ref: '#/components/schemas/Problem'}}}
 
   schemas:
+    MasteryLevel:
+      type: string
+      enum: [NOT_ASSESSED, GAP, DEVELOPING, PROFICIENT, MASTERED]
+    EvidenceSource:
+      type: string
+      enum: [TASK_EVALUATION, EXAM_EVALUATION, DIAGNOSTIC, READING, SELF_REPORT]
+    EvidenceStatus:
+      type: string
+      enum: [ACTIVE, REVOKED]
+    MasteryChangeCause:
+      type: string
+      enum: [EVIDENCE, DECAY_JOB, REBUILD, REVOCATION]
+    KnowledgeMapCell:
+      type: object
+      description: One competency of an enrolled subject with the student's level (ARCH-02 §8 v_knowledge_map)
+      required: [competencyId, subjectId, subjectName, code, statement, grade, nodeId, nodeTitle, nodePath, level, decaying]
+      properties:
+        competencyId: {type: string, format: uuid}
+        subjectId: {type: string, format: uuid}
+        subjectName: {type: string}
+        code: {type: string}
+        statement: {type: string}
+        grade: {type: integer}
+        nodeId: {type: string, format: uuid}
+        nodeTitle: {type: string}
+        nodePath: {type: string}
+        level: {$ref: '#/components/schemas/MasteryLevel'}
+        decaying: {type: boolean, description: PROFICIENT or MASTERED but retention below the threshold}
+        masteryScore: {type: number, nullable: true}
+        confidence: {type: number, nullable: true}
+        lastEvidenceAt: {type: string, format: date-time, nullable: true}
+    KnowledgeMapResponse:
+      type: object
+      required: [cells]
+      properties:
+        algorithmVersion: {type: string, nullable: true}
+        cells:
+          type: array
+          items: {$ref: '#/components/schemas/KnowledgeMapCell'}
+    MasteryReason:
+      type: object
+      description: A rule that keeps the competency below the next level, with its current and needed value (D-106)
+      required: [code, current, needed]
+      properties:
+        code:
+          type: string
+          enum: [SCORE, CONFIDENCE, SUCCESSES, SUCCESS_DAYS, EXERCISE_TYPES, INDEPENDENT_SUCCESS, UNDERSTANDING, LATEST_EXAM]
+        current: {type: number}
+        needed: {type: number}
+    EvidenceResponse:
+      type: object
+      required: [evidenceId, sourceType, sourceId, score, difficulty, independence, exerciseType, demonstratesUnderstanding, observedAt, status]
+      properties:
+        evidenceId: {type: string, format: uuid}
+        sourceType: {$ref: '#/components/schemas/EvidenceSource'}
+        sourceId: {type: string, format: uuid, description: The evaluation it came from}
+        score: {type: number}
+        difficulty: {type: integer}
+        independence: {type: number}
+        exerciseType: {type: string}
+        demonstratesUnderstanding: {type: boolean}
+        observedAt: {type: string, format: date-time}
+        status: {$ref: '#/components/schemas/EvidenceStatus'}
+        revokedReason: {type: string, nullable: true}
+    MasteryHistoryEntry:
+      type: object
+      required: [level, decaying, cause, recordedAt]
+      properties:
+        level: {$ref: '#/components/schemas/MasteryLevel'}
+        masteryScore: {type: number, nullable: true}
+        confidence: {type: number, nullable: true}
+        decaying: {type: boolean}
+        cause: {$ref: '#/components/schemas/MasteryChangeCause'}
+        recordedAt: {type: string, format: date-time}
+    CompetencyMasteryResponse:
+      type: object
+      description: The student's mastery of one competency and why (ARCH-01 §5.2); evidence includes revoked rows
+      required: [competencyId, code, statement, level, decaying, successCount, distinctSuccessDays, distinctExerciseTypes, reasons, evidence, history]
+      properties:
+        competencyId: {type: string, format: uuid}
+        code: {type: string}
+        statement: {type: string}
+        level: {$ref: '#/components/schemas/MasteryLevel'}
+        decaying: {type: boolean}
+        masteryScore: {type: number, nullable: true}
+        confidence: {type: number, nullable: true}
+        retention: {type: number, nullable: true}
+        halfLifeDays: {type: number, nullable: true}
+        successCount: {type: integer}
+        distinctSuccessDays: {type: integer}
+        distinctExerciseTypes: {type: integer}
+        lastEvidenceAt: {type: string, format: date-time, nullable: true}
+        nextReviewDue: {type: string, format: date-time, nullable: true}
+        algorithmVersion: {type: string, nullable: true}
+        reasons:
+          type: array
+          items: {$ref: '#/components/schemas/MasteryReason'}
+        evidence:
+          type: array
+          items: {$ref: '#/components/schemas/EvidenceResponse'}
+        history:
+          type: array
+          items: {$ref: '#/components/schemas/MasteryHistoryEntry'}
     Problem:
       type: object
       required: [status, code]

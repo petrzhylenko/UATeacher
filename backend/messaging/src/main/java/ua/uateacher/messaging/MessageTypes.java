@@ -37,4 +37,11 @@ public class MessageTypes {
     public static final String EVALUATION_INCONCLUSIVE = "assessment.evaluation.inconclusive";
     /** Job: evaluate a submitted attempt again after a failed or inconclusive evaluation. */
     public static final String EVALUATION_RUN = "assessment.evaluation.run";
+
+    /** A competency's mastery level changed (ARCH-07). */
+    public static final String MASTERY_CHANGED = "knowledge.mastery.changed";
+    /** A competency became a gap. */
+    public static final String GAP_DETECTED = "knowledge.gap.detected";
+    /** A proficient or mastered competency is fading (retention below the threshold). */
+    public static final String COMPETENCY_DECAYING = "knowledge.competency.decaying";
 }

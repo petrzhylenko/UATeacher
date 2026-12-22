@@ -70,4 +70,19 @@ public class AmqpTopologyConfig {
                         .to(new TopicExchange(Topology.JOBS, true, false))
                         .with(MessageTypes.EVALUATION_RUN));
     }
+
+    @Bean
+    Declarables knowledgeQueues() {
+        // one consumer at a time: the handler updates per-student projections (ARCH-07 §6.2)
+        Queue evaluated = QueueBuilder.durable(Topology.KNOWLEDGE_EVALUATION_QUEUE)
+                .quorum()
+                .singleActiveConsumer()
+                .deadLetterExchange(Topology.DLX)
+                .build();
+        return new Declarables(
+                evaluated,
+                BindingBuilder.bind(evaluated)
+                        .to(new TopicExchange(Topology.EVENTS, true, false))
+                        .with(MessageTypes.EVALUATION_COMPLETED));
+    }
 }

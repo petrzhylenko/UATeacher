@@ -4,7 +4,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.awaitility.Awaitility.await;
 
+import java.math.BigDecimal;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -30,11 +32,13 @@ import org.springframework.test.web.servlet.assertj.MockMvcTester;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 import ua.uateacher.common.domain.Actor;
+import ua.uateacher.common.security.RequestContext;
 import ua.uateacher.integration.llm.FakeLlmProvider;
 import ua.uateacher.integration.llm.LlmProvider;
 import ua.uateacher.messaging.IntegrationMessage;
 import ua.uateacher.messaging.MessageTypes;
 import ua.uateacher.messaging.Topology;
+import ua.uateacher.service.KnowledgeService;
 import ua.uateacher.support.FakeLlm;
 import ua.uateacher.support.IntegrationTest;
 import ua.uateacher.support.TestLogin;
@@ -69,6 +73,9 @@ class LearningWorkIT {
 
     @Autowired
     RabbitTemplate rabbit;
+
+    @Autowired
+    KnowledgeService knowledge;
 
     FakeLlmProvider fake;
     final List<LlmProvider.Request> generationCalls = new CopyOnWriteArrayList<>();
@@ -537,6 +544,163 @@ class LearningWorkIT {
         assertThat(attemptId).isNotEqualTo(second);
     }
 
+    // ------------------------------------------------------------------ knowledge (E-06)
+
+    @Test
+    void aGradedTaskBecomesEvidenceAndTheMapShowsTheLevel() throws Exception {
+        String queue = listen("knowledge.mastery.changed");
+        String taskId = generatedTask();
+        submitNewAttempt(taskId, true); // 75 points → evidence score 0.75
+        awaitStatus(taskId, "DONE");
+        await().atMost(Duration.ofSeconds(20)).until(() -> evidenceCount() == 1);
+
+        var row = jdbc.sql("""
+                        select source_type, score, independence, exercise_type, inputs_version, status
+                        from knowledge.competency_evidence where student_id = :s""").param("s", student).query().singleRow();
+        assertThat(row.get("source_type")).isEqualTo("TASK_EVALUATION");
+        assertThat(((BigDecimal) row.get("score")).doubleValue()).isEqualTo(0.75);
+        assertThat(((BigDecimal) row.get("independence")).doubleValue()).isEqualTo(1.0);
+        assertThat(row.get("inputs_version")).isEqualTo("1");
+        assertThat(row.get("status")).isEqualTo("ACTIVE");
+
+        // one result: score 0.75 but confidence 1 − e^(−1/3) ≈ 0.28 → DEVELOPING, held back by confidence only
+        JsonNode changed = received(queue);
+        assertThat(changed.at("/payload/fromLevel").asString()).isEqualTo("NOT_ASSESSED");
+        assertThat(changed.at("/payload/toLevel").asString()).isEqualTo("DEVELOPING");
+        assertThat(changed.at("/payload/subjectCode").asString()).isEqualTo("UKR_LANGUAGE");
+        assertThat(changed.toString()).doesNotContain("Олеся", "Коваль");
+        admin.deleteQueue(queue);
+
+        JsonNode map = get("/api/parent/students/" + student + "/knowledge-map");
+        JsonNode cell = map.path("cells").get(0);
+        assertThat(map.path("algorithmVersion").asString()).isEqualTo("v1");
+        assertThat(cell.path("code").asString()).isEqualTo("UKR-3-07");
+        assertThat(cell.path("level").asString()).isEqualTo("DEVELOPING");
+        assertThat(cell.path("masteryScore").asDouble()).isEqualTo(0.75);
+        assertThat(studentGet("/api/student/knowledge-map").at("/cells/0/level").asString())
+                .isEqualTo("DEVELOPING");
+
+        JsonNode detail = get("/api/parent/students/" + student + "/competencies/" + competency);
+        assertThat(detail.path("confidence").asDouble()).isCloseTo(0.283, org.assertj.core.data.Offset.offset(0.001));
+        assertThat(detail.path("reasons").findValues("code").stream().map(JsonNode::asString))
+                .containsExactly("CONFIDENCE");
+        assertThat(detail.path("evidence")).hasSize(1);
+        assertThat(detail.at("/history/0/cause").asString()).isEqualTo("EVIDENCE");
+        assertThat(studentGet("/api/student/competencies/" + competency)
+                        .path("level")
+                        .asString())
+                .isEqualTo("DEVELOPING");
+    }
+
+    @Test
+    void evidenceIsAppendOnlyIdempotentAndRevokedWhenSuperseded() throws Exception {
+        UUID first = UUID.randomUUID();
+        UUID message = UUID.randomUUID();
+        var event = evidenceEvent(message, first, null, 1.0, Instant.now());
+        asParent(() -> knowledge.onEvaluationCompleted(event));
+        asParent(() -> knowledge.onEvaluationCompleted(event)); // duplicate delivery
+        asParent(() ->
+                knowledge.onEvaluationCompleted(evidenceEvent(UUID.randomUUID(), first, null, 1.0, Instant.now())));
+        assertThat(evidenceCount()).isEqualTo(1);
+
+        // K1: no edits, no deletes
+        assertThatThrownBy(() -> jdbc.sql("update knowledge.competency_evidence set score = 0 where student_id = :s")
+                        .param("s", student)
+                        .update())
+                .hasMessageContaining("append-only");
+        assertThatThrownBy(() -> jdbc.sql("delete from knowledge.competency_evidence where student_id = :s")
+                        .param("s", student)
+                        .update())
+                .hasMessageContaining("append-only");
+
+        // a re-evaluation supersedes the first: its evidence is revoked, the new one counts
+        UUID second = UUID.randomUUID();
+        asParent(() ->
+                knowledge.onEvaluationCompleted(evidenceEvent(UUID.randomUUID(), second, first, 0.2, Instant.now())));
+        var rows = jdbc.sql("""
+                        select source_id, status, revoked_reason, revoked_by_source_id
+                        from knowledge.competency_evidence where student_id = :s order by created_at""").param("s", student).query().listOfRows();
+        assertThat(rows).hasSize(2);
+        assertThat(rows.get(0).get("status")).isEqualTo("REVOKED");
+        assertThat(rows.get(0).get("revoked_reason")).isEqualTo("SUPERSEDED");
+        assertThat(rows.get(0).get("revoked_by_source_id")).isEqualTo(second);
+        assertThat(rows.get(1).get("status")).isEqualTo("ACTIVE");
+        JsonNode detail = get("/api/parent/students/" + student + "/competencies/" + competency);
+        assertThat(detail.path("masteryScore").asDouble()).isEqualTo(0.2);
+        assertThat(detail.path("evidence").findValues("status").stream().map(JsonNode::asString))
+                .containsExactlyInAnyOrder("ACTIVE", "REVOKED");
+        assertThatThrownBy(() -> jdbc.sql(
+                                "update knowledge.competency_evidence set status = 'ACTIVE' where source_id = :e")
+                        .param("e", first)
+                        .update())
+                .hasMessageContaining("append-only");
+    }
+
+    @Test
+    void aRebuildGivesTheIncrementalResultAndFadingSkillsAreFlagged() throws Exception {
+        String decaying = listen("knowledge.competency.decaying");
+        // six perfect results 15 days ago: proficient, but retention 0.5^(15/14) < 0.5
+        Instant old = Instant.now().minus(Duration.ofDays(15));
+        for (int i = 0; i < 6; i++) {
+            var e = evidenceEvent(UUID.randomUUID(), UUID.randomUUID(), null, 1.0, old);
+            asParent(() -> knowledge.onEvaluationCompleted(e));
+        }
+        var before = projectionRow();
+        assertThat(before.get("level")).isEqualTo("PROFICIENT");
+        assertThat(before.get("decaying")).isEqualTo(true);
+        JsonNode event = received(decaying);
+        assertThat(event.at("/payload/level").asString()).isEqualTo("PROFICIENT");
+        admin.deleteQueue(decaying);
+
+        assertThat(knowledge.rebuild(student)).isEqualTo(1);
+        var after = projectionRow();
+        for (String column : List.of("level", "decaying", "success_count", "distinct_success_days"))
+            assertThat(after.get(column)).as(column).isEqualTo(before.get(column));
+        assertThat(((BigDecimal) after.get("mastery_score")))
+                .isEqualByComparingTo((BigDecimal) before.get("mastery_score"));
+        assertThat(jdbc.sql(
+                                "select count(*) from knowledge.student_competency_history where student_id = :s and cause = 'REBUILD'")
+                        .param("s", student)
+                        .query(Integer.class)
+                        .single())
+                .isEqualTo(1);
+        assertThat(knowledge.decay()).isGreaterThanOrEqualTo(1);
+        assertThat(projectionRow().get("decaying")).isEqualTo(true);
+    }
+
+    private KnowledgeService.EvaluationCompleted evidenceEvent(
+            UUID messageId, UUID evaluationId, UUID supersedes, double score, Instant at) {
+        return new KnowledgeService.EvaluationCompleted(
+                messageId,
+                evaluationId,
+                student,
+                "TASK",
+                supersedes,
+                at,
+                1,
+                List.of(new KnowledgeService.EvidenceInput(
+                        competency, BigDecimal.valueOf(score), 3, BigDecimal.ONE, "PRACTICE", true)));
+    }
+
+    private void asParent(Runnable body) {
+        RequestContext.runAs(new RequestContext.Context(Actor.system("knowledge-it"), H, UUID.randomUUID()), body);
+    }
+
+    private int evidenceCount() {
+        return jdbc.sql("select count(*) from knowledge.competency_evidence where student_id = :s")
+                .param("s", student)
+                .query(Integer.class)
+                .single();
+    }
+
+    private Map<String, Object> projectionRow() {
+        return jdbc.sql("select * from knowledge.student_competency where student_id = :s and competency_id = :c")
+                .param("s", student)
+                .param("c", competency)
+                .query()
+                .singleRow();
+    }
+
     private String generatedTask() throws Exception {
         answerGeneration(r -> FakeLlmProvider.text(validTask("C1")));
         String id = post(
@@ -920,6 +1084,11 @@ class LearningWorkIT {
         jdbc.sql("alter table work.task_item disable trigger task_item_frozen").update();
         jdbc.sql("alter table work.attempt_item_response disable trigger attempt_item_response_draft_only")
                 .update();
+        jdbc.sql("alter table knowledge.competency_evidence disable trigger competency_evidence_append_only")
+                .update();
+        jdbc.sql(
+                        "alter table knowledge.student_competency_history disable trigger student_competency_history_append_only")
+                .update();
         try {
             for (String sql : List.of(
                     "delete from work.task_generation_request where household_id = :h",
@@ -935,6 +1104,9 @@ class LearningWorkIT {
                     "delete from work.task_material where task_id in " + tasks,
                     "delete from work.learning_task where household_id = :h",
                     "delete from work.subject_board where household_id = :h",
+                    "delete from knowledge.student_competency_history where student_id in " + students,
+                    "delete from knowledge.student_competency where student_id in " + students,
+                    "delete from knowledge.competency_evidence where household_id = :h",
                     "delete from curriculum.enrollment where student_id in " + students,
                     "delete from profile.student where id in " + students,
                     "delete from content.material_competency where material_id in " + materials,
@@ -956,6 +1128,11 @@ class LearningWorkIT {
             jdbc.sql("alter table work.task_item enable trigger task_item_frozen")
                     .update();
             jdbc.sql("alter table work.attempt_item_response enable trigger attempt_item_response_draft_only")
+                    .update();
+            jdbc.sql("alter table knowledge.competency_evidence enable trigger competency_evidence_append_only")
+                    .update();
+            jdbc.sql(
+                            "alter table knowledge.student_competency_history enable trigger student_competency_history_append_only")
                     .update();
         }
         generationCalls.clear();

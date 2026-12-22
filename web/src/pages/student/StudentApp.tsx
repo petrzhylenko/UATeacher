@@ -1,12 +1,13 @@
 import { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Route, Routes } from 'react-router';
+import { Link, Route, Routes } from 'react-router';
 import { ApiError, call, SESSION_LOST, studentClient } from '../../api/client';
 import { ErrorMessage } from '../../components/ErrorMessage';
 import { useLoad } from '../../components/useLoad';
 import { StudentBoard, StudentBoards } from './StudentBoards';
 import { StudentLoginPage } from './StudentLoginPage';
 import { StudentAttempt } from './StudentAttempt';
+import { StudentKnowledge } from './StudentKnowledge';
 import { StudentTask } from './StudentTask';
 
 /** The student app (served on the student connector): login, then the subject boards and tasks (E-08). */
@@ -27,6 +28,10 @@ export function StudentApp() {
     <div className="app student">
       <header className="top">
         <h1>{t('student.hello', { name: me.data.firstName })}</h1>
+        <nav>
+          <Link to="/student">{t('student.boards')}</Link>
+          <Link to="/student/knowledge">{t('student.knowledge')}</Link>
+        </nav>
         <button
           type="button"
           onClick={() => void call(studentClient.POST('/auth/logout')).finally(() => void reload())}
@@ -40,6 +45,7 @@ export function StudentApp() {
           <Route path="/student/boards/:id" element={<StudentBoard />} />
           <Route path="/student/tasks/:id" element={<StudentTask />} />
           <Route path="/student/attempts/:id" element={<StudentAttempt />} />
+          <Route path="/student/knowledge" element={<StudentKnowledge />} />
           <Route path="*" element={<StudentBoards emptyText={t('student.noTasksYet')} />} />
         </Routes>
       </main>

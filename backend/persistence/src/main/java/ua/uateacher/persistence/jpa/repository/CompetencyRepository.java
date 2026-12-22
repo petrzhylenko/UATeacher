@@ -16,6 +16,11 @@ public interface CompetencyRepository extends JpaRepository<Competency, UUID>, W
 
     boolean existsByNodeId(UUID nodeId);
 
+    /** The competency and those linked to it by EQUIVALENT mappings: they share a lineage key (ARCH-01 §3.4). */
+    @Query(
+            "select c.id from Competency c where c.lineageKey = (select x.lineageKey from Competency x where x.id = :id)")
+    List<UUID> findLineageIds(UUID id);
+
     List<Competency> findByCurriculumSubjectIdOrderByCode(UUID curriculumSubjectId);
 
     /** ACTIVE competencies of the household's ACTIVE versions for the subject (and grade, if given). */

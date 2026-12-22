@@ -23,4 +23,7 @@ public class Topology {
     public static final String ASSESSMENT_SUBMITTED_QUEUE = "assessment.task-submitted";
     /** Queue of {@link MessageTypes#EVALUATION_RUN} jobs. */
     public static final String EVALUATION_RUN_QUEUE = "assessment.evaluation-run";
+
+    /** Knowledge's consumer queue of {@link MessageTypes#EVALUATION_COMPLETED}; single active consumer (ARCH-07). */
+    public static final String KNOWLEDGE_EVALUATION_QUEUE = "knowledge.evaluation-completed";
 }

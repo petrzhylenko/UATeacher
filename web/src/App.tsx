@@ -12,6 +12,7 @@ import { MaterialPage } from './pages/MaterialPage';
 import { MaterialsPage } from './pages/MaterialsPage';
 import { OnboardingPage } from './pages/OnboardingPage';
 import { ReviewPage } from './pages/ReviewPage';
+import { KnowledgePage } from './pages/KnowledgePage';
 import { TaskPage } from './pages/TaskPage';
 import { TasksPage } from './pages/TasksPage';
 import { StudentApp } from './pages/student/StudentApp';
@@ -51,6 +52,7 @@ function ParentConsole() {
           <NavLink to="/curricula">{t('nav.curricula')}</NavLink>
           <NavLink to="/materials">{t('nav.materials')}</NavLink>
           <NavLink to="/tasks">{t('nav.tasks')}</NavLink>
+          <NavLink to="/knowledge">{t('nav.knowledge')}</NavLink>
         </nav>
         <button
           type="button"
@@ -72,6 +74,7 @@ function ParentConsole() {
           <Route path="/materials/:id" element={<MaterialPage />} />
           <Route path="/tasks" element={<TasksPage />} />
           <Route path="/tasks/:id" element={<TaskPage />} />
+          <Route path="/knowledge" element={<KnowledgePage />} />
         </Routes>
       </main>
     </div>

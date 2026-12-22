@@ -11,6 +11,10 @@ public interface CompetencyDependencyRepository
         extends JpaRepository<CompetencyDependency, UUID>, WithInsert<CompetencyDependency> {
     boolean existsByCompetencyIdAndPrerequisiteId(UUID competencyId, UUID prerequisiteId);
 
+    /** Competencies that need the given one as a REQUIRED prerequisite (ARCH-01 §5.3). */
+    @Query("select d.competencyId from CompetencyDependency d where d.prerequisiteId = :id and d.strength = 'REQUIRED'")
+    List<UUID> findRequiredDependents(UUID id);
+
     @Query("""
             select d from CompetencyDependency d
             where d.competency.curriculumSubject.curriculumVersionId = :versionId
