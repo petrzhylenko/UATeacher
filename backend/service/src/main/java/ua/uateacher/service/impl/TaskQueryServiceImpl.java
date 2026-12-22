@@ -2,6 +2,8 @@ package ua.uateacher.service.impl;
 
 import static ua.uateacher.common.exception.ExceptionUtils.notFound;
 
+import java.time.Clock;
+import java.time.Instant;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
@@ -32,6 +34,7 @@ import ua.uateacher.service.TaskQueryService;
 import ua.uateacher.service.mapper.MaterialMapper;
 import ua.uateacher.service.mapper.WorkMapper;
 import ua.uateacher.service.model.CompetencyView;
+import ua.uateacher.service.support.TaskDeadlines;
 
 @Service
 @RequiredArgsConstructor
@@ -40,6 +43,7 @@ public class TaskQueryServiceImpl implements TaskQueryService {
     private final StudentRepository students;
     private final LearningTaskRepository tasks;
     private final TaskItemRepository items;
+    private final Clock clock;
     private final TaskStatusHistoryRepository history;
     private final CompetencyQueryService competencies;
     private final TaskAttemptRepository attempts;
@@ -54,8 +58,13 @@ public class TaskQueryServiceImpl implements TaskQueryService {
         students.findByIdAndHouseholdId(studentId, householdId).orElseThrow(() -> notFound("Student"));
         List<LearningTask> list = tasks.findByStudent(householdId, studentId);
         Map<UUID, Integer> counts = itemCounts(items, list);
+        Instant now = clock.instant();
         return list.stream()
-                .map(t -> mapper.summary(t, t.getBoard().getSubject().getCode(), counts.getOrDefault(t.getId(), 0)))
+                .map(t -> mapper.summary(
+                        t,
+                        t.getBoard().getSubject().getCode(),
+                        counts.getOrDefault(t.getId(), 0),
+                        TaskDeadlines.overdue(t, now)))
                 .toList();
     }
 
@@ -63,7 +72,9 @@ public class TaskQueryServiceImpl implements TaskQueryService {
     public ParentTaskDetailResponse task(UUID taskId) {
         LearningTask t = tasks.findByIdAndHouseholdId(taskId, RequestContext.householdId())
                 .orElseThrow(() -> notFound("LearningTask"));
-        List<TaskItem> taskItems = items.findByTaskIdAndVariantNoOrderByOrdinal(t.getId(), 1);
+        List<TaskItem> taskItems = items.findByTaskIdOrderByVariantNoAscOrdinalAsc(t.getId()); // every variant (W5)
+        long firstVariant =
+                taskItems.stream().filter(i -> i.getVariantNo() == 1).count();
         List<CompetencyView> linked =
                 competencies
                         .byIds(t.getCompetencies().stream()
@@ -74,7 +85,11 @@ public class TaskQueryServiceImpl implements TaskQueryService {
                         .sorted(Comparator.comparing(CompetencyView::code))
                         .toList();
         return new ParentTaskDetailResponse(
-                mapper.summary(t, t.getBoard().getSubject().getCode(), taskItems.size()),
+                mapper.summary(
+                        t,
+                        t.getBoard().getSubject().getCode(),
+                        (int) firstVariant,
+                        TaskDeadlines.overdue(t, clock.instant())),
                 t.getDescriptionUk(),
                 t.getInstructionsUk(),
                 t.getLearningObjectives().values(),

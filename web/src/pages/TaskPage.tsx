@@ -111,6 +111,7 @@ function ItemView({ item }: { item: Item }) {
   return (
     <>
       <p className="muted">
+        {item.variantNo > 1 && <>{t('tasks.variant', { n: item.variantNo })} · </>}
         {t(`itemType.${item.itemType}`)} · {t('studentWork.points', { count: Number(item.points) })} ·{' '}
         {t(`tasks.checkedBy.${item.checkMode}`)}
         {item.sourceLabel && <> · {t('tasks.source', { label: item.sourceLabel })}</>}

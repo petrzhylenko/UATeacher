@@ -9,6 +9,7 @@ import org.springframework.transaction.annotation.Transactional;
 import ua.uateacher.common.domain.Actor;
 import ua.uateacher.common.domain.AttemptStatus;
 import ua.uateacher.common.domain.EvaluationOutcome;
+import ua.uateacher.common.domain.TaskMode;
 import ua.uateacher.common.domain.TaskStatus;
 import ua.uateacher.common.domain.TransitionReason;
 import ua.uateacher.persistence.jpa.entity.LearningTask;
@@ -16,12 +17,15 @@ import ua.uateacher.persistence.jpa.entity.TaskAttempt;
 import ua.uateacher.persistence.jpa.repository.LearningTaskRepository;
 import ua.uateacher.persistence.jpa.repository.TaskAttemptRepository;
 import ua.uateacher.service.InboxService;
+import ua.uateacher.service.RemediationService;
 import ua.uateacher.service.TaskEvaluationService;
+import ua.uateacher.service.TaskGenerationService;
 import ua.uateacher.service.TaskTransitionService;
 
 /**
  * A first evaluation of the submitted attempt moves REVIEW → DONE on PASS; on FAIL it counts the consecutive failure
- * and moves to REWORK, or to BLOCKED on every third (W3, T1; remedial tasks come with S-08.5). A re-evaluation
+ * and moves to REWORK, or to BLOCKED on every third with remedial tasks requested (W3, T1); a failed Examiner task gets
+ * a fresh variant of its items for the next attempt (W5). A re-evaluation
  * ({@code supersedesEvaluationId}) moves DONE ↔ REWORK (T2) unless the student has started again. Anything else is
  * stale and ignored with a warning.
  */
@@ -37,6 +41,8 @@ public class TaskEvaluationServiceImpl implements TaskEvaluationService {
     private final LearningTaskRepository tasks;
     private final TaskAttemptRepository attempts;
     private final TaskTransitionService transitions;
+    private final RemediationService remediation;
+    private final TaskGenerationService generation;
 
     @Override
     @Transactional
@@ -76,10 +82,12 @@ public class TaskEvaluationServiceImpl implements TaskEvaluationService {
         }
         int failures = task.getConsecutiveFailures() + 1;
         task.setConsecutiveFailures(failures);
-        if (failures % BLOCK_EVERY == 0)
+        if (failures % BLOCK_EVERY == 0) {
+            remediation.onRemediationBlock(task);
             transitions.transition(
                     task, TaskStatus.BLOCKED, ACTOR, TransitionReason.REMEDIATION_BLOCK, attempt.getId());
-        else transitions.transition(task, TaskStatus.REWORK, ACTOR, TransitionReason.EVAL_FAIL, attempt.getId());
+        } else transitions.transition(task, TaskStatus.REWORK, ACTOR, TransitionReason.EVAL_FAIL, attempt.getId());
+        if (task.getMode() == TaskMode.EXAMINER) generation.requestVariant(task); // W5
     }
 
     private void reEvaluated(LearningTask task, TaskAttempt attempt, Evaluated e) {

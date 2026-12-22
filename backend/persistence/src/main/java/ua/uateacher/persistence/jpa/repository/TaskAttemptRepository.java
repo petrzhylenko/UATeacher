@@ -18,6 +18,8 @@ public interface TaskAttemptRepository extends JpaRepository<TaskAttempt, UUID> 
     @Query("select coalesce(max(a.attemptNo), 0) from TaskAttempt a where a.taskId = :taskId")
     int maxAttemptNo(UUID taskId);
 
+    boolean existsByTaskIdAndVariantNo(UUID taskId, int variantNo);
+
     /** The attempt, if its task belongs to the student. */
     @Query("select a from TaskAttempt a join fetch a.task t where a.id = :id and t.studentId = :studentId")
     Optional<TaskAttempt> findOwned(UUID id, UUID studentId);

@@ -1931,18 +1931,20 @@ components:
         grade: {type: integer}
         enrollments: {type: array, items: {$ref: '#/components/schemas/StudentEnrollmentResponse'}}
     TaskGenerationRequest:
+      description: 'mode TRAINER (default) or EXAMINER: an Examiner task gets a fresh variant of its items after each failure (W5)'
       type: object
       required: [enrollmentId, lessonMaterialId]
       properties:
         enrollmentId: {type: string, format: uuid}
         lessonMaterialId: {type: string, format: uuid, description: An ACTIVE lesson of the enrollment's subject}
         difficulty: {type: integer, minimum: 1, maximum: 5, default: 3}
+        mode: {$ref: '#/components/schemas/TaskMode'}
     TaskGenerationStatus:
       type: string
       enum: [QUEUED, RUNNING, SUCCEEDED, FAILED]
     TaskGenerationResponse:
       type: object
-      required: [id, status, studentId, enrollmentId, lessonMaterialId, lessonTitle, difficulty, createdAt]
+      required: [id, status, studentId, enrollmentId, lessonMaterialId, lessonTitle, difficulty, createdAt, mode]
       properties:
         id: {type: string, format: uuid}
         status: {$ref: '#/components/schemas/TaskGenerationStatus'}
@@ -1955,6 +1957,9 @@ components:
         taskId: {type: string, format: uuid}
         createdAt: {type: string, format: date-time}
         finishedAt: {type: string, format: date-time}
+        mode: {$ref: '#/components/schemas/TaskMode'}
+        remedialForTaskId: {type: string, format: uuid, description: Set for a remedial task requested when that task was blocked after three failures (W3)}
+        variantOfTaskId: {type: string, format: uuid, description: 'Set for a fresh variant of an Examiner task (W5): no new task, new items in that task'}
     TaskStatus:
       type: string
       enum: [BACKLOG, TO_DO, IN_PROGRESS, REVIEW, REWORK, DONE, BLOCKED, CANCELLED]
@@ -1975,7 +1980,7 @@ components:
       enum: [DETERMINISTIC, AI, HYBRID]
     TaskSummaryResponse:
       type: object
-      required: [taskId, boardId, subjectCode, title, taskType, mode, origin, status, difficulty, estimatedMinutes, itemCount, createdAt]
+      required: [taskId, boardId, subjectCode, title, taskType, mode, origin, status, difficulty, estimatedMinutes, itemCount, createdAt, overdue]
       properties:
         taskId: {type: string, format: uuid}
         boardId: {type: string, format: uuid}
@@ -1990,6 +1995,8 @@ components:
         itemCount: {type: integer}
         deadline: {type: string, format: date-time}
         createdAt: {type: string, format: date-time}
+        overdue: {type: boolean, description: 'Derived (W4): deadline passed and the task is neither DONE nor CANCELLED'}
+        remedialForTaskId: {type: string, format: uuid, description: The blocked task this remedial task was made for (W3)}
     TaskAnswerKey:
       description: The fields of the item's type are set
       type: object
@@ -2002,7 +2009,7 @@ components:
         referenceAnswer: {type: string, description: 'FREE_TEXT: a model answer for the evaluator'}
     ParentTaskItemResponse:
       type: object
-      required: [id, ordinal, itemType, checkMode, points, text]
+      required: [id, ordinal, itemType, checkMode, points, text, variantNo]
       properties:
         id: {type: string, format: uuid}
         ordinal: {type: integer}
@@ -2014,6 +2021,7 @@ components:
         blankCount: {type: integer}
         sourceLabel: {type: string}
         answerKey: {$ref: '#/components/schemas/TaskAnswerKey'}
+        variantNo: {type: integer, description: 'Variant of the items (W5): 1, then one more after each failure of an Examiner task'}
     TaskHistoryEntryResponse:
       type: object
       required: [toStatus, actorType, reason, occurredAt]

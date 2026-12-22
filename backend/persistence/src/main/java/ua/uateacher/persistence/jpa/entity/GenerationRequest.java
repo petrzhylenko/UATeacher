@@ -22,6 +22,7 @@ import org.hibernate.annotations.ColumnTransformer;
 import org.hibernate.annotations.CreationTimestamp;
 import ua.uateacher.common.domain.Actor;
 import ua.uateacher.common.domain.TaskGenerationStatus;
+import ua.uateacher.common.domain.TaskMode;
 import ua.uateacher.common.domain.TaskOrigin;
 import ua.uateacher.common.domain.TaskType;
 import ua.uateacher.persistence.jpa.converter.ActorConverter;
@@ -54,6 +55,18 @@ public class GenerationRequest {
 
     @Enumerated(EnumType.STRING)
     private TaskOrigin origin;
+
+    @Enumerated(EnumType.STRING)
+    @Builder.Default
+    private TaskMode mode = TaskMode.TRAINER;
+
+    /** Set for a remedial task requested when this task was blocked (W3). */
+    @Column(name = "remedial_for_task_id")
+    private UUID remedialForTaskId;
+
+    /** Set for a fresh variant of this Examiner task's items (W5); no new task is created. */
+    @Column(name = "variant_of_task_id")
+    private UUID variantOfTaskId;
 
     private int difficulty;
 

@@ -85,6 +85,12 @@ public class GatingServiceImpl implements GatingService {
         return new Check(unmet.isEmpty(), List.copyOf(unmet));
     }
 
+    @Override
+    @Transactional(readOnly = true)
+    public MasteryLevel level(UUID studentId, UUID competencyId) {
+        return bestLevel(studentId, competencyId);
+    }
+
     /** The highest level among the prerequisite and its EQUIVALENT lineage (progress carries over editions). */
     private MasteryLevel bestLevel(UUID studentId, UUID competencyId) {
         return projection

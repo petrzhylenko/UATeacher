@@ -17,6 +17,7 @@ import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.JsonNode;
 import ua.uateacher.common.domain.Actor;
 import ua.uateacher.common.domain.AttemptStatus;
+import ua.uateacher.common.domain.TaskMode;
 import ua.uateacher.common.domain.TaskStatus;
 import ua.uateacher.common.domain.TransitionReason;
 import ua.uateacher.common.exception.ErrorCode;
@@ -36,6 +37,7 @@ import ua.uateacher.persistence.jpa.repository.LearningTaskRepository;
 import ua.uateacher.persistence.jpa.repository.TaskAttemptRepository;
 import ua.uateacher.persistence.jpa.repository.TaskItemRepository;
 import ua.uateacher.service.AttemptService;
+import ua.uateacher.service.TaskGenerationService;
 import ua.uateacher.service.TaskTransitionService;
 import ua.uateacher.service.mapper.WorkMapper;
 import ua.uateacher.service.validation.AnswerValidator;
@@ -52,6 +54,7 @@ import ua.uateacher.service.validation.AnswerValidator;
 public class AttemptServiceImpl implements AttemptService {
     private final LearningTaskRepository tasks;
     private final TaskItemRepository items;
+    private final TaskGenerationService generation;
     private final TaskAttemptRepository attempts;
     private final AttemptItemResponseRepository responses;
     private final TaskTransitionService transitions;
@@ -72,17 +75,35 @@ public class AttemptServiceImpl implements AttemptService {
                     attempts.findByTaskIdAndStatus(taskId, AttemptStatus.DRAFT).orElseThrow();
             return view(task, open);
         }
+        throwIf(awaitsVariant(task, items, attempts, generation), ErrorCode.EXAM_VARIANT_PENDING);
+        int variantNo = items.latestVariantNo(taskId);
+        if (task.getMode() == TaskMode.EXAMINER && attempts.existsByTaskIdAndVariantNo(taskId, variantNo))
+            log.warn("Examiner task {}: no fresh variant could be made, variant {} is used again", taskId, variantNo);
         TaskAttempt attempt = attempts.save(TaskAttempt.builder()
                 .id(Ids.next())
                 .taskId(taskId)
                 .attemptNo(attempts.maxAttemptNo(taskId) + 1)
-                .variantNo(1) // W5 examiner variants come with S-08.5
+                .variantNo(variantNo) // W5: the newest variant
                 .status(AttemptStatus.DRAFT)
                 .startedAt(clock.instant())
                 .build());
         transitions.transition(task, TaskStatus.IN_PROGRESS, actor, TransitionReason.STARTED, attempt.getId());
         log.info("Task {}: attempt {} (#{}) started", taskId, attempt.getId(), attempt.getAttemptNo());
         return view(task, attempt);
+    }
+
+    /**
+     * W5: an Examiner task whose newest variant was already attempted waits while a fresh one is being generated. When
+     * generation failed there is nothing to wait for, and the newest variant is used again.
+     */
+    static boolean awaitsVariant(
+            LearningTask task,
+            TaskItemRepository items,
+            TaskAttemptRepository attempts,
+            TaskGenerationService generation) {
+        if (task.getMode() != TaskMode.EXAMINER) return false;
+        int latest = items.latestVariantNo(task.getId());
+        return attempts.existsByTaskIdAndVariantNo(task.getId(), latest) && generation.variantPending(task.getId());
     }
 
     @Override

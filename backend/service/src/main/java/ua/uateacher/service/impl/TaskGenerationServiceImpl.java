@@ -5,6 +5,7 @@ import static ua.uateacher.common.exception.ExceptionUtils.notFound;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.util.Comparator;
+import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -20,6 +21,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
 import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.util.StringUtils;
@@ -86,6 +88,9 @@ public class TaskGenerationServiceImpl implements TaskGenerationService {
     private static final Actor ACTOR = Actor.system("task-generator");
     private static final JsonMapper JSON = JsonMapper.shared();
     private static final int PASS_MIN_TOTAL = 71; // grade-scale default pass threshold (OQ-1)
+    private static final int REMEDIAL_DIFFICULTY = 2;
+    private static final Set<TaskGenerationStatus> PENDING =
+            EnumSet.of(TaskGenerationStatus.QUEUED, TaskGenerationStatus.RUNNING);
 
     private final TaskGenerationValidator validator;
     private final GenerationRequestRepository requests;
@@ -121,6 +126,7 @@ public class TaskGenerationServiceImpl implements TaskGenerationService {
                 .lessonMaterialId(c.lessonMaterialId())
                 .taskType(c.taskType())
                 .origin(TaskOrigin.PARENT_REQUEST)
+                .mode(c.mode())
                 .difficulty(c.difficulty())
                 .requestedBy(RequestContext.actor())
                 .status(TaskGenerationStatus.QUEUED)
@@ -130,7 +136,13 @@ public class TaskGenerationServiceImpl implements TaskGenerationService {
                 "TASK_GENERATION_REQUESTED",
                 "TaskGenerationRequest",
                 r.getId(),
-                Map.of("lessonMaterialId", c.lessonMaterialId().toString(), "difficulty", c.difficulty())));
+                Map.of(
+                        "lessonMaterialId",
+                        c.lessonMaterialId().toString(),
+                        "difficulty",
+                        c.difficulty(),
+                        "mode",
+                        c.mode().name())));
         log.info(
                 "Task generation {} queued for lesson {} (difficulty {})",
                 r.getId(),
@@ -151,6 +163,7 @@ public class TaskGenerationServiceImpl implements TaskGenerationService {
                 .lessonMaterialId(c.lessonMaterialId())
                 .taskType(c.taskType())
                 .origin(origin)
+                .mode(c.mode())
                 .difficulty(c.difficulty())
                 .requestedBy(RequestContext.actor())
                 .status(TaskGenerationStatus.QUEUED)
@@ -159,6 +172,63 @@ public class TaskGenerationServiceImpl implements TaskGenerationService {
         log.info(
                 "Task generation {} queued by the planner ({}) for lesson {}", r.getId(), origin, c.lessonMaterialId());
         return r.getId();
+    }
+
+    @Override
+    @Transactional(propagation = Propagation.MANDATORY)
+    public UUID requestRemedial(LearningTask blocked, UUID lessonMaterialId) {
+        GenerationRequest r = requests.save(GenerationRequest.builder()
+                .id(Ids.next())
+                .householdId(blocked.getHouseholdId())
+                .studentId(blocked.getStudentId())
+                .enrollmentId(blocked.getEnrollmentId())
+                .lessonMaterialId(lessonMaterialId)
+                .taskType(blocked.getTaskType())
+                .origin(TaskOrigin.REMEDIAL)
+                .mode(TaskMode.TRAINER)
+                .difficulty(REMEDIAL_DIFFICULTY)
+                .remedialForTaskId(blocked.getId())
+                .requestedBy(ACTOR)
+                .status(TaskGenerationStatus.QUEUED)
+                .build());
+        jobs.requestGeneration(r.getId());
+        log.info("Remedial task generation {} queued for blocked task {}", r.getId(), blocked.getId());
+        return r.getId();
+    }
+
+    @Override
+    @Transactional(propagation = Propagation.MANDATORY)
+    public UUID requestVariant(LearningTask task) {
+        if (variantPending(task.getId())) return null;
+        GenerationRequest origin = requests.findFirstByTaskIdAndVariantOfTaskIdIsNullOrderByCreatedAt(task.getId())
+                .orElse(null);
+        if (Objects.isNull(origin)) {
+            log.warn("Task {} has no generation request: no fresh variant", task.getId());
+            return null;
+        }
+        GenerationRequest r = requests.save(GenerationRequest.builder()
+                .id(Ids.next())
+                .householdId(task.getHouseholdId())
+                .studentId(task.getStudentId())
+                .enrollmentId(task.getEnrollmentId())
+                .lessonMaterialId(origin.getLessonMaterialId())
+                .taskType(task.getTaskType())
+                .origin(task.getOrigin())
+                .mode(task.getMode())
+                .difficulty(task.getDifficulty())
+                .variantOfTaskId(task.getId())
+                .requestedBy(ACTOR)
+                .status(TaskGenerationStatus.QUEUED)
+                .build());
+        jobs.requestGeneration(r.getId());
+        log.info("Fresh variant {} queued for task {}", r.getId(), task.getId());
+        return r.getId();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public boolean variantPending(UUID taskId) {
+        return requests.existsByVariantOfTaskIdAndStatusIn(taskId, PENDING);
     }
 
     @Override
@@ -183,7 +253,11 @@ public class TaskGenerationServiceImpl implements TaskGenerationService {
 
     /** What the job needs between its transactions. */
     private record Prepared(
-            TaskContextPack pack, List<String> studentNames, RubricVersion rubric, List<String> criterionCodes) {}
+            TaskContextPack pack,
+            List<String> studentNames,
+            RubricVersion rubric,
+            List<String> criterionCodes,
+            List<String> earlierItems) {}
 
     @Override
     public void run(UUID messageId, UUID requestId) {
@@ -197,7 +271,7 @@ public class TaskGenerationServiceImpl implements TaskGenerationService {
         if (Objects.isNull(p)) return;
         TaskGenerator.Accepted accepted;
         try {
-            accepted = generator.generate(p.pack(), p.studentNames());
+            accepted = generator.generate(p.pack(), p.studentNames(), p.earlierItems());
         } catch (GenerationFailedException e) {
             log.warn("Task generation {} failed: {} ({})", requestId, e.code(), e.getMessage());
             fail(requestId, e.code());
@@ -225,12 +299,22 @@ public class TaskGenerationServiceImpl implements TaskGenerationService {
         var enrollment = enrollments.findById(r.getEnrollmentId()).orElseThrow();
         var lesson = materials.findById(r.getLessonMaterialId()).orElseThrow();
         Student student = students.findById(r.getStudentId()).orElseThrow();
-        RubricVersion rubric =
-                rubrics.findActive(r.getHouseholdId(), enrollment.getSubjectId(), r.getTaskType()).stream()
+        LearningTask variantOf = Objects.isNull(r.getVariantOfTaskId())
+                ? null
+                : tasks.findById(r.getVariantOfTaskId()).orElseThrow();
+        RubricVersion rubric = Objects.nonNull(variantOf) // W5: same rubric version
+                ? rubrics.findById(variantOf.getRubricVersionId()).orElseThrow()
+                : rubrics.findActive(r.getHouseholdId(), enrollment.getSubjectId(), r.getTaskType()).stream()
                         .findFirst()
                         .orElseThrow(() -> new GenerationFailedException("NO_ACTIVE_RUBRIC", "No active rubric"));
         List<String> criteria = criterionCodes(rubric);
         TaskContextPack pack = contexts.build(enrollment, lesson, r.getDifficulty());
+        List<String> earlier = Objects.isNull(variantOf)
+                ? List.of()
+                : items.findByTaskIdOrderByVariantNoAscOrdinalAsc(variantOf.getId()).stream()
+                        .map(i -> i.getPrompt().path("text").asString(""))
+                        .filter(StringUtils::hasText)
+                        .toList();
         r.setStatus(TaskGenerationStatus.RUNNING);
         requests.save(r);
         log.info(
@@ -244,7 +328,8 @@ public class TaskGenerationServiceImpl implements TaskGenerationService {
                         .filter(StringUtils::hasText)
                         .toList(),
                 rubric,
-                criteria);
+                criteria,
+                earlier);
     }
 
     /** Items feed the rubric's RESULT criterion; a rubric without one gets all its criterion codes. */
@@ -264,6 +349,10 @@ public class TaskGenerationServiceImpl implements TaskGenerationService {
             log.warn("Generation request {} is {} after generation: result dropped", requestId, r.getStatus());
             return;
         }
+        if (Objects.nonNull(r.getVariantOfTaskId())) {
+            acceptVariant(r, p, a);
+            return;
+        }
         GeneratedTaskOutput out = a.output();
         TaskContextPack pack = p.pack();
         SubjectBoard board = board(r.getHouseholdId(), r.getStudentId(), pack.subjectId());
@@ -275,8 +364,9 @@ public class TaskGenerationServiceImpl implements TaskGenerationService {
                 .studentId(r.getStudentId())
                 .enrollmentId(r.getEnrollmentId())
                 .taskType(r.getTaskType())
-                .mode(TaskMode.TRAINER)
+                .mode(r.getMode())
                 .origin(r.getOrigin())
+                .remedialForTaskId(r.getRemedialForTaskId())
                 .titleUk(out.title().strip())
                 .descriptionUk(Objects.requireNonNullElse(out.description(), "").strip())
                 .instructionsUk(out.instructions().strip())
@@ -295,29 +385,7 @@ public class TaskGenerationServiceImpl implements TaskGenerationService {
                 .build();
         tasks.insert(task);
 
-        Map<String, UUID> exercisesByLabel = exercisesByLabel(pack);
-        for (int i = 0; i < out.items().size(); i++) {
-            GeneratedTaskOutput.Item it = out.items().get(i);
-            ItemType type = ItemType.valueOf(it.type());
-            items.insert(TaskItem.builder()
-                    .id(a.itemIds().get(i))
-                    .taskId(task.getId())
-                    .variantNo(1)
-                    .ordinal(i + 1)
-                    .itemType(type)
-                    .prompt(TaskItemContent.prompt(it))
-                    .promptSchemaVersion(TaskItemContent.PROMPT_SCHEMA_VERSION)
-                    .answerKey(TaskItemContent.answerKey(it))
-                    .checkMode(TaskItemContent.checkMode(type))
-                    .points(BigDecimal.valueOf(it.points()))
-                    .criterionCodes(p.criterionCodes().toArray(String[]::new))
-                    .sourceMaterialId(exercisesByLabel.get(normLabel(it.sourceLabel())))
-                    .sourceLabel(
-                            StringUtils.hasText(it.sourceLabel())
-                                    ? it.sourceLabel().strip()
-                                    : null)
-                    .build());
-        }
+        insertItems(task.getId(), 1, p, a);
         tasks.flush(); // items must be stored before the content freezes (W6 trigger)
 
         transitions.created(task, ACTOR);
@@ -369,6 +437,69 @@ public class TaskGenerationServiceImpl implements TaskGenerationService {
                 requestId,
                 task.getId(),
                 out.items().size());
+    }
+
+    private void insertItems(UUID taskId, int variantNo, Prepared p, TaskGenerator.Accepted a) {
+        GeneratedTaskOutput out = a.output();
+        Map<String, UUID> exercisesByLabel = exercisesByLabel(p.pack());
+        for (int i = 0; i < out.items().size(); i++) {
+            GeneratedTaskOutput.Item it = out.items().get(i);
+            ItemType type = ItemType.valueOf(it.type());
+            items.insert(TaskItem.builder()
+                    .id(a.itemIds().get(i))
+                    .taskId(taskId)
+                    .variantNo(variantNo)
+                    .ordinal(i + 1)
+                    .itemType(type)
+                    .prompt(TaskItemContent.prompt(it))
+                    .promptSchemaVersion(TaskItemContent.PROMPT_SCHEMA_VERSION)
+                    .answerKey(TaskItemContent.answerKey(it))
+                    .checkMode(TaskItemContent.checkMode(type))
+                    .points(BigDecimal.valueOf(it.points()))
+                    .criterionCodes(p.criterionCodes().toArray(String[]::new))
+                    .sourceMaterialId(exercisesByLabel.get(normLabel(it.sourceLabel())))
+                    .sourceLabel(
+                            StringUtils.hasText(it.sourceLabel())
+                                    ? it.sourceLabel().strip()
+                                    : null)
+                    .build());
+        }
+    }
+
+    /** W5: the fresh items become the task's next variant; the task, its competencies and rubric stay as they are. */
+    private void acceptVariant(GenerationRequest r, Prepared p, TaskGenerator.Accepted a) {
+        LearningTask task = tasks.findLockedById(r.getVariantOfTaskId()).orElseThrow();
+        if (task.getStatus() == TaskStatus.DONE || task.getStatus() == TaskStatus.CANCELLED) {
+            log.info("Variant {}: task {} is {}, items dropped", r.getId(), task.getId(), task.getStatus());
+            r.setStatus(TaskGenerationStatus.FAILED);
+            r.setErrorCode("TASK_CLOSED");
+            r.setFinishedAt(clock.instant());
+            requests.save(r);
+            return;
+        }
+        int variantNo = items.latestVariantNo(task.getId()) + 1;
+        insertItems(task.getId(), variantNo, p, a);
+        items.flush();
+        r.setStatus(TaskGenerationStatus.SUCCEEDED);
+        r.setTaskId(task.getId());
+        r.setFinishedAt(clock.instant());
+        requests.save(r);
+        audit.record(
+                r.getHouseholdId(),
+                ACTOR,
+                AuditEntry.of(
+                        "TASK_VARIANT_GENERATED",
+                        "LearningTask",
+                        task.getId(),
+                        Map.of(
+                                "generationRequestId",
+                                r.getId().toString(),
+                                "variantNo",
+                                variantNo,
+                                "items",
+                                a.output().items().size())),
+                RequestContext.correlationId());
+        log.info("Variant {} SUCCEEDED: task {} variant {}", r.getId(), task.getId(), variantNo);
     }
 
     /** Referenced competencies; the most referenced is primary. Without refs, the pack's competencies, none primary. */
@@ -467,6 +598,9 @@ public class TaskGenerationServiceImpl implements TaskGenerationService {
                 r.getErrorCode(),
                 r.getTaskId(),
                 r.getCreatedAt(),
-                r.getFinishedAt());
+                r.getFinishedAt(),
+                r.getMode(),
+                r.getRemedialForTaskId(),
+                r.getVariantOfTaskId());
     }
 }

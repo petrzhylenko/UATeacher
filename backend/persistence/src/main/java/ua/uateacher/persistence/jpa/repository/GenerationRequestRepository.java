@@ -32,4 +32,10 @@ public interface GenerationRequestRepository extends JpaRepository<GenerationReq
             where r.studentId = :studentId and r.lessonMaterialId = :lessonId and r.createdAt > :since
             """)
     boolean requestedSince(UUID studentId, UUID lessonId, java.time.Instant since);
+
+    /** Whether a fresh variant of this Examiner task is still being generated (W5). */
+    boolean existsByVariantOfTaskIdAndStatusIn(UUID taskId, java.util.Collection<TaskGenerationStatus> statuses);
+
+    /** The request that created the task (not one of its variants). */
+    Optional<GenerationRequest> findFirstByTaskIdAndVariantOfTaskIdIsNullOrderByCreatedAt(UUID taskId);
 }

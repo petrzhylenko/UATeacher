@@ -34,5 +34,13 @@ public interface TaskGenerator {
     String PROMPT_VERSION = "v1";
 
     /** @param namesToHide the student's names, removed from material text before it reaches the model */
-    Accepted generate(TaskContextPack pack, Collection<String> namesToHide);
+    default Accepted generate(TaskContextPack pack, Collection<String> namesToHide) {
+        return generate(pack, namesToHide, List.of());
+    }
+
+    /**
+     * @param earlierItems texts of the items of earlier variants: when set, the model writes a fresh variant of the
+     *     same task (W5) and must not repeat them
+     */
+    Accepted generate(TaskContextPack pack, Collection<String> namesToHide, List<String> earlierItems);
 }
