@@ -147,17 +147,30 @@ public class ClaudeProvider implements LlmProvider {
     }
 
     /** Our contract schemas minus the meta keywords the structured-output format does not need. */
-    @SuppressWarnings("unchecked")
     static BetaJsonOutputFormat.Schema schema(String json) {
+        var b = BetaJsonOutputFormat.Schema.builder();
+        schemaMap(json).forEach((k, v) -> b.putAdditionalProperty(k, JsonValue.from(v)));
+        return b.build();
+    }
+
+    /** The same cleaned schema as JSON text, for the CLI's {@code --json-schema}. */
+    static String schemaJson(String json) {
+        try {
+            return SCHEMA_MAPPER.writeValueAsString(schemaMap(json));
+        } catch (com.fasterxml.jackson.core.JsonProcessingException e) {
+            throw new IllegalArgumentException("Bad output schema", e);
+        }
+    }
+
+    @SuppressWarnings("unchecked")
+    private static Map<String, Object> schemaMap(String json) {
         try {
             Map<String, Object> map = new LinkedHashMap<>(SCHEMA_MAPPER.readValue(json, Map.class));
             map.remove("$schema");
             map.remove("$id");
             map.remove("title");
             map.remove("description");
-            var b = BetaJsonOutputFormat.Schema.builder();
-            map.forEach((k, v) -> b.putAdditionalProperty(k, JsonValue.from(v)));
-            return b.build();
+            return map;
         } catch (com.fasterxml.jackson.core.JsonProcessingException e) {
             throw new IllegalArgumentException("Bad output schema", e);
         }

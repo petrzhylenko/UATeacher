@@ -35,7 +35,8 @@ class AiGatewayImplTest {
     final AiProperties props = new AiProperties(
             "fake",
             new AiProperties.Claude(
-                    Map.of(ModelTier.PRIMARY, "m-primary", ModelTier.EXTRACTION, "m-extract"), true, null));
+                    Map.of(ModelTier.PRIMARY, "m-primary", ModelTier.EXTRACTION, "m-extract"), true, null),
+            null);
     final AiGatewayImpl gateway = new AiGatewayImpl(new PromptRegistry(), provider, log, raw, schemas, props);
 
     final RequestContext.Context ctx =

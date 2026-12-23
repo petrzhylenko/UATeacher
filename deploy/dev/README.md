@@ -21,6 +21,21 @@ The backend reads the same `.env` values (`UAT_*`) from the environment; `bootRu
 - Run `deploy/dev/init-secrets.sh` again after pulling this change: it adds `UAT_TOTP_KEY` and
   `UAT_DEV_PARENT_PASSWORD` to an existing `.env`.
 
+## Model provider
+
+The dev profile calls the Anthropic API (`uat.ai.provider: claude`), which needs `ANTHROPIC_API_KEY` with credits in a
+git-ignored `.env`. Two alternatives:
+
+- `--uat.ai.provider=fake`: canned answers, no network (what the tests use).
+- `--uat.ai.provider=claude-cli` (D-113): runs your local Claude Code CLI (`claude -p`) under your own subscription,
+  so no API credits are needed. `claude` must be on `PATH` and signed in; any `ANTHROPIC_API_KEY` is removed from its
+  environment. Each call starts a process (a few seconds), counts against your subscription's usage limits (shared
+  with your Claude Code sessions) and logs only an estimated cost. Development only: refused in the prod profile.
+
+```bash
+cd backend && ./gradlew :app:bootRun --args='--spring.profiles.active=dev --uat.ai.provider=claude-cli'
+```
+
 ## Telegram bot (E-18)
 
 - Put the bot token from @BotFather in a git-ignored `.env` (repo root or `deploy/dev/`): `TELEGRAM_BOT_TOKEN=...`;
