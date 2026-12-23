@@ -96,4 +96,23 @@ describe('PlanPage', () => {
       expect(post).toHaveBeenCalledWith('/students/{id}/plan-runs', { params: { path: { id: 's1' } } }),
     );
   });
+
+  it('says when nothing changed, with the tasks this call requested', async () => {
+    vi.spyOn(client, 'GET').mockImplementation(((path: string) =>
+      path === '/students' ? ok([{ studentId: 's1', firstName: 'Оля' }]) : ok(schedule)) as never);
+    vi.spyOn(client, 'POST').mockImplementation(() =>
+      ok({ ...run, itemsCreated: 0, supplyRequested: 1, unchanged: true }),
+    );
+    render(
+      <MemoryRouter>
+        <PlanPage />
+      </MemoryRouter>,
+    );
+    fireEvent.click(await screen.findByRole('button', { name: 'Перепланувати' }));
+    expect(
+      await screen.findByText(
+        'План не змінився: з минулого планування нічого нового · замовлено 1 нове завдання',
+      ),
+    ).toBeInTheDocument();
+  });
 });

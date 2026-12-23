@@ -245,12 +245,13 @@ public class PlannerServiceImpl implements PlannerService {
                     last.get().getId());
             // the run stands, but supply still looks: lessons approved since, or a failed request of yesterday, are
             // not in the inputs hash; a generated task triggers the next run (TASK_CREATED)
+            int requested = 0;
             if (props.supplyOn()) {
-                int requested = supply(householdId, studentId, open, now).size();
+                requested = supply(householdId, studentId, open, now).size();
                 if (requested > 0)
                     log.info("Planner requested {} task(s) for student {} with inputs unchanged", requested, studentId);
             }
-            return mapper.run(last.get());
+            return mapper.unchanged(last.get(), requested);
         }
 
         // ---- plan

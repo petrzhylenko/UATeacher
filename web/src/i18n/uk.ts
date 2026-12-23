@@ -400,6 +400,7 @@ export const uk = {
     break: 'Перерва',
     rescheduled: 'перенесено',
     replan: 'Перепланувати',
+    unchanged: 'План не змінився: з минулого планування нічого нового',
     lastRun: 'Сплановано {{when}} ({{trigger}})',
     unscheduled_one: 'для {{count}} завдання не знайшлося часу',
     unscheduled_few: 'для {{count}} завдань не знайшлося часу',

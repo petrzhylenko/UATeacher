@@ -1173,10 +1173,21 @@ class LearningWorkIT {
         JsonNode again = post("/api/parent/students/" + student + "/plan-runs", null, HttpStatus.OK);
         assertThat(again.path("planRunId").asString())
                 .isEqualTo(run.path("planRunId").asString());
-        assertThat(get("/api/parent/plan-runs/" + run.path("planRunId").asString())
-                        .path("itemsCreated")
-                        .asInt())
+        // the answer says so and counts this call, not the run that stands (UATCHR-0049)
+        assertThat(run.path("itemsCreated").asInt()).isPositive();
+        assertThat(run.path("unchanged").isMissingNode()
+                        || run.path("unchanged").isNull())
+                .isTrue();
+        assertThat(again.path("unchanged").asBoolean()).isTrue();
+        assertThat(again.path("itemsCreated").asInt()).isZero();
+        assertThat(again.path("supplyRequested").asInt()).isZero();
+        assertThat(again.path("coverage")).isEqualTo(run.path("coverage"));
+        JsonNode stored = get("/api/parent/plan-runs/" + run.path("planRunId").asString());
+        assertThat(stored.path("itemsCreated").asInt())
                 .isEqualTo(run.path("itemsCreated").asInt());
+        assertThat(stored.path("unchanged").isMissingNode()
+                        || stored.path("unchanged").isNull())
+                .isTrue();
     }
 
     @Test
@@ -1320,8 +1331,9 @@ class LearningWorkIT {
             assertThat(r.get("origin")).isEqualTo("PLANNER");
             assertThat(((Number) r.get("difficulty")).intValue()).isEqualTo(3);
         });
-        // still being generated: the target is met, nothing more is requested
-        post("/api/parent/students/" + student + "/plan-runs", null, HttpStatus.OK);
+        // still being generated: the target is met, nothing more is requested, and the answer says so (UATCHR-0049)
+        JsonNode again = post("/api/parent/students/" + student + "/plan-runs", null, HttpStatus.OK);
+        assertThat(again.path("supplyRequested").asInt()).isZero();
         assertThat(requestCount()).isEqualTo(2);
         for (var r : requests) {
             JsonNode finished = awaitFinished(r.get("id").toString());

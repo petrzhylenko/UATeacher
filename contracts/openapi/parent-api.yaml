@@ -849,7 +849,7 @@ paths:
     post:
       tags: [Planning]
       operationId: runPlanner
-      summary: Plan the student's next days now; deterministic and fast, so it answers with the finished run (P3 returns the earlier run when nothing changed)
+      summary: Plan the student's next days now; deterministic and fast, so it answers with the finished run (P3 - when nothing changed, the earlier run with unchanged = true and this call's counts)
       responses:
         '200':
           description: The run
@@ -1098,10 +1098,15 @@ components:
         itemsCreated: {type: integer}
         unscheduledTasks: {type: integer, description: Open tasks that found no time in the horizon}
         missedItems: {type: integer, description: Past items marked MISSED by this run}
-        supplyRequested: {type: integer, description: Tasks requested from the teacher agent for gaps and reviews (P8)}
+        supplyRequested: {type: integer, description: 'Tasks requested from the teacher agent for gaps, reviews and new material (P8)'}
         coverage:
           type: array
           items: {$ref: '#/components/schemas/CoverageResponse'}
+        unchanged:
+          type: boolean
+          description: >-
+            Only on runPlanner: true when the inputs had not changed (P3), so no new run was made. planRunId is the run
+            that stands; itemsCreated and missedItems are 0 and supplyRequested counts the requests made by this call.
     ScheduleResponse:
       type: object
       required: [items]

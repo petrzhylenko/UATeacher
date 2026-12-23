@@ -334,3 +334,9 @@ API additions (ARCH-06 §6.3, to apply on acceptance): `GET /document-versions/{
 | ID | Decision | Why | Notes |
 |---|---|---|---|
 | D-121 | **A Claude API error is logged with what the API said**: `HTTP <status> <error type> [<error code>]: <API message> (request <request-id>)`, the message collapsed to one line and cut at 300 characters. The API's message describes the request ("credit balance is too low", "prompt is too long"), never its content or model output, so it may be logged (the rule "never log personal data" holds); the request id is what support needs. It stays in the log and in `AiException`; parents still see only the status code (`AI_ERROR`, `AI_UNAVAILABLE`). Retry rules are unchanged | Found in the M1 demo: the log said only "HTTP 400", and the cause (no API credits) took a manual replay of the request | Unit test: the full description from an SDK `BadRequestException`, a bare 503, a long message cut |
+
+### The answer of an unchanged plan run (proposed 2026-12-23, built on the parent's request)
+
+| ID | Decision | Why | Notes |
+|---|---|---|---|
+| D-122 | **P3 answer**: when the inputs hash is unchanged, `runPlanner` answers with the run that stands plus `unchanged: true` (optional field, contract), and its counts describe this call: `itemsCreated` and `missedItems` 0, `supplyRequested` the requests made now (D-115 supply still runs on this path). `GET /plan-runs/{id}` and the schedule's `latestRun` are the stored run, without the flag. The console says «План не змінився» and the requests of the call | Found in the M1 demo and again in UATCHR-0041: the answer repeated the earlier run's numbers, so it said "2 tasks requested" when none were, and supply made on this path was not reported | IT: an unchanged run has the flag, zero items and supply, the same coverage, and the stored run keeps its counts; the supply case that used to report 2 reports 0. Web test: the notice |

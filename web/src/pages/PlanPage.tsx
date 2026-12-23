@@ -40,11 +40,23 @@ function StudentPlan({ studentId }: { studentId: string }) {
   const schedule = useLoad(() => call(client.GET('/students/{id}/schedule', path)), [studentId]);
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<unknown>(null);
+  const [notice, setNotice] = useState<string>();
   const replan = async () => {
     setBusy(true);
     setFailure(null);
+    setNotice(undefined);
     try {
-      await call(client.POST('/students/{id}/plan-runs', path));
+      const result = await call(client.POST('/students/{id}/plan-runs', path));
+      // the earlier run stands (P3): say so, with what this call requested, instead of its counts
+      if (result.unchanged)
+        setNotice(
+          [
+            t('plan.unchanged'),
+            result.supplyRequested > 0 ? t('plan.supply', { count: result.supplyRequested }) : null,
+          ]
+            .filter(Boolean)
+            .join(' · '),
+        );
       await schedule.reload();
     } catch (e) {
       setFailure(e);
@@ -72,6 +84,7 @@ function StudentPlan({ studentId }: { studentId: string }) {
           </span>
         )}
       </p>
+      {notice && <p className="ok">{notice}</p>}
       {failure !== null && <ErrorMessage error={failure} />}
       {run && run.coverage.length > 0 && <Coverage rows={run.coverage} />}
       <ScheduleDays items={schedule.data.items} taskLink={(id) => `/tasks/${id}`} />
