@@ -17,6 +17,7 @@ public record PlanningProperties(
         Integer maxContinuousMinutes,
         Integer breakMinutes,
         Integer maxSupplyPerRun,
+        Integer openTaskTarget,
         Boolean triggers,
         Boolean supply) {
     public int horizon() {
@@ -41,6 +42,11 @@ public record PlanningProperties(
 
     public int supplyLimit() {
         return Objects.requireNonNullElse(maxSupplyPerRun, 2);
+    }
+
+    /** Open tasks (with those being generated) an enrollment should have; below it new material is requested. */
+    public int openTarget() {
+        return Objects.requireNonNullElse(openTaskTarget, 2);
     }
 
     public boolean triggersOn() {
