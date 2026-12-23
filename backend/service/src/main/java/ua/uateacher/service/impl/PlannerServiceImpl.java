@@ -16,6 +16,7 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.EnumSet;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -36,6 +37,7 @@ import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.ObjectNode;
 import ua.uateacher.common.domain.Actor;
 import ua.uateacher.common.domain.AvailabilityKind;
+import ua.uateacher.common.domain.EnrollmentStatus;
 import ua.uateacher.common.domain.MasteryLevel;
 import ua.uateacher.common.domain.PlanAllocator;
 import ua.uateacher.common.domain.PlanRunStatus;
@@ -241,6 +243,13 @@ public class PlannerServiceImpl implements PlannerService {
                     "Planner inputs unchanged for student {}: run {} stands (P3)",
                     studentId,
                     last.get().getId());
+            // the run stands, but supply still looks: lessons approved since, or a failed request of yesterday, are
+            // not in the inputs hash; a generated task triggers the next run (TASK_CREATED)
+            if (props.supplyOn()) {
+                int requested = supply(householdId, studentId, open, now).size();
+                if (requested > 0)
+                    log.info("Planner requested {} task(s) for student {} with inputs unchanged", requested, studentId);
+            }
             return mapper.run(last.get());
         }
 
@@ -503,7 +512,58 @@ public class PlannerServiceImpl implements PlannerService {
                 log.warn("Planner could not request a task for competency {}", c.getCompetencyId(), e);
             }
         }
+        newMaterial(householdId, studentId, open, cells, out);
         return out;
+    }
+
+    /**
+     * New material (T-15.2.6, ARCH-01 §9, P5): an ACTIVE enrollment with fewer than {@code openTaskTarget} open tasks
+     * (counting requests still being generated) gets a task requested on its next lesson in textbook order, the
+     * enrollment's textbook first, that teaches a competency still below PROFICIENT and has no request yet that did
+     * not fail (a failed one waits a day). Gaps and reviews come first; all share {@code maxSupplyPerRun}.
+     */
+    private void newMaterial(
+            UUID householdId,
+            UUID studentId,
+            List<LearningTask> open,
+            List<KnowledgeMapCell> cells,
+            List<ObjectNode> out) {
+        Map<UUID, Set<UUID>> toLearn = new HashMap<>();
+        for (KnowledgeMapCell c : cells)
+            if (c.getLevel() != MasteryLevel.PROFICIENT && c.getLevel() != MasteryLevel.MASTERED)
+                toLearn.computeIfAbsent(c.getEnrollmentId(), k -> new HashSet<>())
+                        .add(c.getCompetencyId());
+        Instant dayAgo = clock.instant().minus(Duration.ofDays(1));
+        for (Enrollment e : enrollments.findByStudentId(studentId)) {
+            if (out.size() >= props.supplyLimit()) return;
+            if (e.getStatus() != EnrollmentStatus.ACTIVE) continue;
+            Set<UUID> needed = toLearn.getOrDefault(e.getId(), Set.of());
+            if (needed.isEmpty()) continue;
+            long have = open.stream()
+                            .filter(t -> e.getId().equals(t.getEnrollmentId()))
+                            .count()
+                    + generationRequests.countPending(e.getId());
+            for (LearningMaterial lesson :
+                    materials.lessonsInOrder(householdId, e.getSubjectId(), e.getGrade(), e.getTextbookDocumentId())) {
+                if (have >= props.openTarget() || out.size() >= props.supplyLimit()) break;
+                if (lesson.getCompetencies().stream().noneMatch(c -> needed.contains(c.getId()))) continue;
+                if (generationRequests.hasLiveOrDone(studentId, lesson.getId())
+                        || generationRequests.requestedSince(studentId, lesson.getId(), dayAgo)) continue;
+                try {
+                    UUID requestId = generation.requestForPlanner(
+                            studentId,
+                            new TaskGenerationRequest(e.getId(), lesson.getId(), 3, TaskMode.TRAINER),
+                            TaskOrigin.PLANNER);
+                    out.add(JSON.createObjectNode()
+                            .put("lessonMaterialId", lesson.getId().toString())
+                            .put("generationRequestId", requestId.toString())
+                            .put("reason", "NEW_MATERIAL"));
+                    have++;
+                } catch (RuntimeException ex) {
+                    log.warn("Planner could not request a task for lesson {}", lesson.getId(), ex);
+                }
+            }
+        }
     }
 
     // ------------------------------------------------------------------ coverage (P5)

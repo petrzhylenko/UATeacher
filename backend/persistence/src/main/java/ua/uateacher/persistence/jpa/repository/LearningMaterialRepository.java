@@ -60,6 +60,20 @@ public interface LearningMaterialRepository
             """)
     List<LearningMaterial> lessonsFor(UUID householdId, UUID subjectId, UUID competencyId);
 
+    /**
+     * ACTIVE lessons of a subject and grade with their competencies, the enrollment's textbook first, each document
+     * in textbook order (planner new-material supply, T-15.2.6).
+     */
+    @Query("""
+            select m from LearningMaterial m join fetch m.competencies join m.documentVersion v
+            where m.householdId = :householdId and m.subjectId = :subjectId
+              and (m.grade is null or m.grade = :grade)
+              and m.kind = ua.uateacher.common.domain.MaterialKind.LESSON
+              and m.status = ua.uateacher.common.domain.MaterialStatus.ACTIVE
+            order by case when v.documentId = :textbookId then 0 else 1 end, v.documentId, m.ordinal
+            """)
+    List<LearningMaterial> lessonsInOrder(UUID householdId, UUID subjectId, int grade, UUID textbookId);
+
     List<LearningMaterial> findByParentMaterialIdOrderByOrdinal(UUID parentMaterialId);
 
     int countByParentMaterialId(UUID parentMaterialId);

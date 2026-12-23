@@ -29,6 +29,7 @@ tagged `vX.Y.Z` on `main`.
   after each failure; overdue tasks are marked.
 
 ### Fixed
+- The planner now gives a student new work: when a subject has fewer than two open tasks, it asks for a task on the next textbook lesson that teaches a competency not yet learned, instead of waiting for gaps.
 - The «План» link in the parent console showed a raw text key instead of its label.
 - On a test with several variants, the attempt review on the task page listed the other variants' questions as unanswered; each attempt now shows only the questions it was given.
 

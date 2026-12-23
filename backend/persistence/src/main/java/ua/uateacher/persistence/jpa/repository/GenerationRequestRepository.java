@@ -33,6 +33,23 @@ public interface GenerationRequestRepository extends JpaRepository<GenerationReq
             """)
     boolean requestedSince(UUID studentId, UUID lessonId, java.time.Instant since);
 
+    /** Whether the lesson has a request for the student that did not fail (queued, running or done). */
+    @Query("""
+            select count(r) > 0 from GenerationRequest r
+            where r.studentId = :studentId and r.lessonMaterialId = :lessonId
+              and r.status <> ua.uateacher.common.domain.TaskGenerationStatus.FAILED
+            """)
+    boolean hasLiveOrDone(UUID studentId, UUID lessonId);
+
+    /** Requests of an enrollment still being generated. */
+    @Query("""
+            select count(r) from GenerationRequest r
+            where r.enrollmentId = :enrollmentId
+              and r.status in (ua.uateacher.common.domain.TaskGenerationStatus.QUEUED,
+                               ua.uateacher.common.domain.TaskGenerationStatus.RUNNING)
+            """)
+    long countPending(UUID enrollmentId);
+
     /** Whether a fresh variant of this Examiner task is still being generated (W5). */
     boolean existsByVariantOfTaskIdAndStatusIn(UUID taskId, java.util.Collection<TaskGenerationStatus> statuses);
 

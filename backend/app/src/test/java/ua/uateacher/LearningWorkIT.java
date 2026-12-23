@@ -1249,6 +1249,82 @@ class LearningWorkIT {
                 .isEqualTo(done.path("taskId").asString());
     }
 
+    /** T-15.2.6, P5: untouched competencies get new material in textbook order, up to the open-task target. */
+    @Test
+    void aStudentWithoutTasksGetsNewMaterialInTextbookOrder() throws Exception {
+        answerGeneration(r -> FakeLlmProvider.text(validTask(
+                FakeLlm.allText(r).contains("Склади.")
+                        ? FakeLlm.refOf(r, "Ділить слова на склади")
+                        : FakeLlm.refOf(r, "Добирає спільнокореневі слова"))));
+        UUID second = UUID.randomUUID();
+        UUID third = UUID.randomUUID();
+        UUID other = UUID.randomUUID();
+        sql(
+                """
+                insert into curriculum.competency (id, curriculum_subject_id, node_id, code, statement, grade, lineage_key,
+                    source_document_version_id, source_page, source_quote, status)
+                values (:comp, :cs, :n, 'UKR-3-08', 'Ділить слова на склади', 3, :lk, :v, 2, 'ділить', 'ACTIVE')""",
+                Map.of(
+                        "comp",
+                        other,
+                        "cs",
+                        fixtureSubject,
+                        "n",
+                        fixtureNode,
+                        "lk",
+                        UUID.randomUUID(),
+                        "v",
+                        fixtureVersion));
+        for (var l : List.of(Map.of("id", second, "ord", 2), Map.of("id", third, "ord", 3))) {
+            sql("""
+                    insert into content.learning_material (id, household_id, document_version_id, subject_id, grade,
+                        kind, title, label, ordinal, first_page, last_page, text_content, status)
+                    values (:id, :h, :v, :ukr, 3, 'LESSON', 'Склад', '§6', :ord, 12, 13, 'Склади.', 'ACTIVE')""", Map.of("id", l.get("id"), "v", fixtureVersion, "ord", l.get("ord")));
+            sql(
+                    "insert into content.material_competency (material_id, competency_id) values (:m, :comp)",
+                    Map.of("m", l.get("id"), "comp", other));
+        }
+
+        JsonNode run = post("/api/parent/students/" + student + "/plan-runs", null, HttpStatus.OK);
+        assertThat(run.path("supplyRequested").asInt()).isEqualTo(2);
+        var requests = jdbc.sql("""
+                        select id, origin, difficulty, lesson_material_id from work.task_generation_request
+                        where student_id = :s order by created_at, lesson_material_id""").param("s", student).query().listOfRows();
+        assertThat(requests).extracting(r -> r.get("lesson_material_id")).containsExactlyInAnyOrder(lesson, second);
+        assertThat(requests).allSatisfy(r -> {
+            assertThat(r.get("origin")).isEqualTo("PLANNER");
+            assertThat(((Number) r.get("difficulty")).intValue()).isEqualTo(3);
+        });
+        // still being generated: the target is met, nothing more is requested
+        post("/api/parent/students/" + student + "/plan-runs", null, HttpStatus.OK);
+        assertThat(requestCount()).isEqualTo(2);
+        for (var r : requests) {
+            JsonNode finished = awaitFinished(r.get("id").toString());
+            assertThat(finished.path("status").asString())
+                    .as(finished.toString())
+                    .isEqualTo("SUCCEEDED");
+        }
+
+        // two open tasks: the third lesson waits until one of them is done
+        post("/api/parent/students/" + student + "/plan-runs", null, HttpStatus.OK);
+        assertThat(requestCount()).isEqualTo(2);
+        jdbc.sql(
+                        "update work.learning_task set status = 'DONE' where student_id = :s and id = (select id from work.learning_task where student_id = :s order by created_at limit 1)")
+                .param("s", student)
+                .update();
+        assertThat(post("/api/parent/students/" + student + "/plan-runs", null, HttpStatus.OK)
+                        .path("supplyRequested")
+                        .asInt())
+                .isEqualTo(1);
+        assertThat(jdbc.sql(
+                                "select count(*) from work.task_generation_request where student_id = :s and lesson_material_id = :l")
+                        .param("s", student)
+                        .param("l", third)
+                        .query(Integer.class)
+                        .single())
+                .isEqualTo(1);
+    }
+
     @Test
     void taskEventsTriggerAPlannerRun() throws Exception {
         planningTriggers.setEnabled(true);
@@ -1951,6 +2027,13 @@ class LearningWorkIT {
     }
 
     // ------------------------------------------------------------------ http
+
+    private int requestCount() {
+        return jdbc.sql("select count(*) from work.task_generation_request where student_id = :s")
+                .param("s", student)
+                .query(Integer.class)
+                .single();
+    }
 
     private JsonNode awaitFinished(String id) {
         JsonNode[] last = new JsonNode[1];
