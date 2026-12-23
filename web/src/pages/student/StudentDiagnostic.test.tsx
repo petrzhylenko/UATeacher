@@ -113,6 +113,8 @@ describe('Diagnostics (parent)', () => {
             subjectName: 'Українська мова',
             grade: 3,
             status: 'ACTIVE',
+            curriculumOptions: [],
+            textbookOptions: [],
           },
         ]}
       />,

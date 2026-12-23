@@ -684,6 +684,20 @@ paths:
             application/json:
               schema: {type: array, items: {$ref: '#/components/schemas/HouseholdStudentResponse'}}
         default: {$ref: '#/components/responses/Problem'}
+  /enrollments/{id}/start:
+    parameters: [{$ref: '#/components/parameters/Id'}]
+    post:
+      tags: [Students]
+      operationId: startEnrollment
+      summary: Starts a pending enrollment with an active curriculum version (D-72, OQ-42); publishes enrollment.changed STARTED
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/StartEnrollmentRequest'}}}
+      responses:
+        '200':
+          description: The enrollment, now ACTIVE
+          content: {application/json: {schema: {$ref: '#/components/schemas/StudentEnrollmentResponse'}}}
+        default: {$ref: '#/components/responses/Problem'}
   /students/{id}/task-generations:
     parameters: [{$ref: '#/components/parameters/Id'}]
     get:
@@ -1914,7 +1928,7 @@ components:
       enum: [PENDING_CURRICULUM, ACTIVE, PAUSED, COMPLETED]
     StudentEnrollmentResponse:
       type: object
-      required: [enrollmentId, subjectCode, subjectName, grade, status]
+      required: [enrollmentId, subjectCode, subjectName, grade, status, curriculumOptions, textbookOptions]
       properties:
         enrollmentId: {type: string, format: uuid}
         subjectCode: {type: string}
@@ -1922,6 +1936,20 @@ components:
         grade: {type: integer}
         status: {$ref: '#/components/schemas/EnrollmentStatus'}
         textbookDocumentId: {type: string, format: uuid}
+        curriculumOptions:
+          description: 'Active curriculum versions that cover a PENDING_CURRICULUM enrollment ("можна розпочати"); empty otherwise'
+          type: array
+          items: {$ref: '#/components/schemas/CurriculumOption'}
+        textbookOptions:
+          description: Textbooks for the subject and grade, offered when starting a pending enrollment; empty otherwise
+          type: array
+          items: {$ref: '#/components/schemas/TextbookOption'}
+    StartEnrollmentRequest:
+      type: object
+      required: [curriculumVersionId]
+      properties:
+        curriculumVersionId: {type: string, format: uuid, description: An ACTIVE version covering the enrollment's subject and grade}
+        textbookDocumentId: {type: string, format: uuid, description: One of the enrollment's textbookOptions}
     HouseholdStudentResponse:
       type: object
       required: [studentId, firstName, grade, enrollments]

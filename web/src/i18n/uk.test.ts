@@ -30,6 +30,8 @@ describe('Ukrainian strings', () => {
       'TRANSITION_FORBIDDEN',
       'NO_ACTIVE_RUBRIC',
       'DIAGNOSTIC_NOTHING_TO_ASSESS',
+      'ENROLLMENT_NOT_PENDING',
+      'CURRICULUM_VERSION_NOT_ACTIVE',
       'TELEGRAM_NOT_CONFIGURED',
       'INTERNAL_ERROR',
     ];

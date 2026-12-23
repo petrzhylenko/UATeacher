@@ -77,6 +77,8 @@ public enum ErrorCode {
     HINTS_NOT_ALLOWED(CONFLICT, "Hints are not available for this task"),
     HINT_LIMIT_REACHED(CONFLICT, "No more hints are available"),
     HINT_UNAVAILABLE(HttpStatus.SERVICE_UNAVAILABLE, "A hint could not be prepared right now"),
+    ENROLLMENT_NOT_PENDING(CONFLICT, "Only a pending enrollment can be started"),
+    CURRICULUM_VERSION_NOT_ACTIVE(CONFLICT, "The curriculum version is not active for this subject and grade"),
     TELEGRAM_NOT_CONFIGURED(CONFLICT, "Telegram is not configured on this server"),
     DEAD_LETTER_RESOLVED(CONFLICT, "Dead letter %s is already resolved");
 

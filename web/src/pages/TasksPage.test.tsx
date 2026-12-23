@@ -18,6 +18,8 @@ const student: Schemas['HouseholdStudentResponse'] = {
       subjectName: 'Українська мова',
       grade: 3,
       status: 'ACTIVE',
+      curriculumOptions: [],
+      textbookOptions: [],
     },
   ],
 };
