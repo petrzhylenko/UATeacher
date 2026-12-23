@@ -45,6 +45,12 @@
       "purpose": "EVALUATE_ANSWER",
       "schema": "ai/evaluation-proposal.v1.schema.json",
       "sha256": "2e2f4498bd8472e776f88089703cf7ef20b76c31f24b9552ba056f737be58902"
+    },
+    "v2": {
+      "agent": "ASSESSMENT",
+      "purpose": "EVALUATE_ANSWER",
+      "schema": "ai/evaluation-proposal.v1.schema.json",
+      "sha256": "aec1e3ec4e8db0c3a851f3b6de736a133525c90193922a4b35901f7655f0565f"
     }
   },
   "generate-diagnostic-item": {
@@ -69,6 +75,12 @@
       "purpose": "HINT",
       "schema": null,
       "sha256": "a709def8a1122b9b1a41d24860b75395b5c6b8ab12462e09d7375bdcba5b109a"
+    },
+    "v2": {
+      "agent": "TEACHER",
+      "purpose": "HINT",
+      "schema": null,
+      "sha256": "abf3d3bf072c1b4fce611e0d8828a1737976427a713f60a89cc236f4ed06e1bc"
     }
   }
 }

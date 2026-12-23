@@ -551,6 +551,9 @@ class LearningWorkIT {
         assertThat(prompt)
                 .contains("Поясни, що таке корінь слова.", "корінь — це кінець слова", "рівня 1")
                 .doesNotContain("Дерево росте з кореня", "Олеся", "Коваль"); // no answer key, no name (D-65, X6)
+        assertThat(hintCalls.getFirst().system())
+                .as("item-hint/v2: gender-neutral (D-120)")
+                .contains("gender is unknown", "«у тебе вийшло»");
         assertThat(FakeLlm.allText(hintCalls.get(2))).contains("<earlier_hints", "рівня 3");
 
         // a hint that names the correct option is asked for once more, then refused and not stored
@@ -707,8 +710,9 @@ class LearningWorkIT {
         assertThat(evaluationCalls).hasSize(1);
         LlmProvider.Request call = evaluationCalls.getFirst();
         String prompt = FakeLlm.allText(call) + call.featureContext();
-        assertThat(prompt).contains("<student_response", "учень", "Поясни, що таке корінь слова.", "UKR.SPELLING");
-        assertThat(prompt).doesNotContain("Олеся", "Коваль", "лісник");
+        assertThat(prompt).contains("<student_response", "дитина", "Поясни, що таке корінь слова.", "UKR.SPELLING");
+        assertThat(prompt).doesNotContain("Олеся", "Коваль", "лісник", "учень");
+        assertThat(call.system()).as("evaluate-answer/v2 (D-120)").contains("gender is unknown", "«тобі вдалося»");
 
         JsonNode result = studentGet("/api/student/attempts/" + attemptId + "/evaluation");
         assertThat(result.path("totalScore").asDouble()).isEqualTo(100.0);
@@ -718,7 +722,7 @@ class LearningWorkIT {
         assertThat(result.at("/errors/0/quote").asString()).isEqualTo("звати");
 
         JsonNode evaluation = get("/api/parent/tasks/" + taskId).at("/attempts/0/evaluation");
-        assertThat(evaluation.path("promptVersion").asString()).isEqualTo("evaluate-answer/v1");
+        assertThat(evaluation.path("promptVersion").asString()).isEqualTo("evaluate-answer/v2");
         assertThat(evaluation.path("rechecked").asBoolean()).isFalse();
         assertThat(evaluation.at("/items/3/source").asString()).isEqualTo("AI");
         assertThat(evaluation.at("/items/3/justification").asString()).isEqualTo("Пояснення правильне.");
