@@ -30,6 +30,7 @@ tagged `vX.Y.Z` on `main`.
   after each failure; overdue tasks are marked.
 
 ### Fixed
+- Tasks can no longer be requested for a subject that has not been started yet; the «Завдання» page lists only started subjects and points to «Програми» for the others.
 - Feedback on answers and Trainer hints no longer speak to every student in the masculine («ти зробив»): they use gender-neutral wording («у тебе вийшло», «тобі вдалося»).
 - A diagnostic follow-up question no longer reuses the words or answer options of the question before it: the model now sees the whole earlier question, and a repeat is rejected and written again.
 - Program outcomes on pages after a section heading no longer land in «Без розділу» when the pages are read in several parts: they keep the section in force, marked «розділ із попередніх сторінок» for review.

@@ -4,7 +4,6 @@ import static ua.uateacher.common.exception.ExceptionUtils.notFound;
 import static ua.uateacher.common.exception.ExceptionUtils.throwIf;
 import static ua.uateacher.common.exception.ExceptionUtils.throwIfInvalid;
 
-import java.util.EnumSet;
 import java.util.Objects;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
@@ -30,8 +29,6 @@ import ua.uateacher.service.model.TaskGenerationCommand;
 @RequiredArgsConstructor
 public class TaskGenerationValidator {
     static final int DEFAULT_DIFFICULTY = 3;
-    private static final EnumSet<EnrollmentStatus> OPEN =
-            EnumSet.of(EnrollmentStatus.ACTIVE, EnrollmentStatus.PENDING_CURRICULUM);
 
     private final StudentRepository students;
     private final EnrollmentRepository enrollments;
@@ -50,7 +47,8 @@ public class TaskGenerationValidator {
                 .findById(r.enrollmentId())
                 .filter(x -> x.getStudentId().equals(student.getId()))
                 .orElseThrow(() -> notFound("Enrollment"));
-        throwIf(!OPEN.contains(e.getStatus()), ErrorCode.INVALID_STATE, "Enrollment", e.getStatus());
+        // work refuses a pending enrollment, like diagnostics and planning (ARCH-11 §3.3, T-02.5.3)
+        throwIf(e.getStatus() != EnrollmentStatus.ACTIVE, ErrorCode.INVALID_STATE, "Enrollment", e.getStatus());
 
         LearningMaterial lesson = materials
                 .findByIdAndHouseholdId(r.lessonMaterialId(), householdId)

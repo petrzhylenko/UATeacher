@@ -41,7 +41,9 @@ export function TasksPage() {
 
 function StudentTasks({ studentId, enrollments }: { studentId: string; enrollments: Enrollment[] }) {
   const { t } = useTranslation();
-  const open = enrollments.filter((e) => e.status === 'ACTIVE' || e.status === 'PENDING_CURRICULUM');
+  // a pending subject gets no work until it is started on «Програми» (ARCH-11 §3.3)
+  const open = enrollments.filter((e) => e.status === 'ACTIVE');
+  const waiting = enrollments.filter((e) => e.status === 'PENDING_CURRICULUM');
   const [enrollmentId, setEnrollmentId] = useState(open[0]?.enrollmentId ?? '');
   const enrollment = open.find((e) => e.enrollmentId === enrollmentId);
   const [lessonId, setLessonId] = useState('');
@@ -93,6 +95,16 @@ function StudentTasks({ studentId, enrollments }: { studentId: string; enrollmen
 
   return (
     <>
+      {waiting.length > 0 && (
+        <p className="muted">
+          {t('tasks.notStarted', {
+            subjects: waiting
+              .map((e) => `${e.subjectName} (${t('common.grade', { grade: e.grade })})`)
+              .join(', '),
+          })}{' '}
+          <Link to="/curricula">{t('tasks.startOnCurricula')}</Link>
+        </p>
+      )}
       <section className="card">
         <div className="toolbar">
           <label>

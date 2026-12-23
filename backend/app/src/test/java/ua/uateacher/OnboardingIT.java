@@ -248,6 +248,21 @@ class OnboardingIT {
                         .map(JsonNode::asString))
                 .contains(version);
 
+        // no work for a pending subject (ARCH-11 §3.3, T-02.5.3)
+        String studentId = get("/api/parent/students").at("/0/studentId").asString();
+        assertThat(postJson(
+                        "/api/parent/students/" + studentId + "/task-generations",
+                        Map.of("enrollmentId", enrollment, "lessonMaterialId", UUID.randomUUID())))
+                .hasStatus(HttpStatus.CONFLICT)
+                .bodyJson()
+                .extractingPath("$.code")
+                .isEqualTo("INVALID_STATE");
+        assertThat(jdbc.sql("select count(*) from work.task_generation_request where enrollment_id = :e::uuid")
+                        .param("e", enrollment)
+                        .query(Integer.class)
+                        .single())
+                .isZero();
+
         String start = "/api/parent/enrollments/" + enrollment + "/start";
         assertThat(postJson(start, Map.of()))
                 .hasStatus(HttpStatus.BAD_REQUEST)
