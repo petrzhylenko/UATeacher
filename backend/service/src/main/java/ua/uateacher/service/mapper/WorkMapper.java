@@ -132,7 +132,8 @@ public interface WorkMapper {
                 hints.stream()
                         .map(h -> new ua.uateacher.contract.model.HintEntryResponse(
                                 h.getTaskItemId(), h.getHintLevel(), h.getContentUk(), h.getRequestedAt()))
-                        .toList());
+                        .toList(),
+                a.getVariantNo());
     }
 
     default ua.uateacher.contract.student.model.HintView hintView(HintEvent h) {

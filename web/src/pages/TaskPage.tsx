@@ -67,38 +67,41 @@ export function TaskPage() {
       {data.attempts.length > 0 && (
         <>
           <h3>{t('tasks.attempts')}</h3>
-          {data.attempts.map((a) => (
-            <section key={a.attemptId} className="attempt-review">
-              <h4>
-                {t('tasks.attemptNo', { n: a.attemptNo })} ·{' '}
-                {t(`attemptStatus.${a.status}`, { defaultValue: a.status })}
-                {a.submittedAt && <> · {new Date(a.submittedAt).toLocaleString('uk-UA')}</>}
-              </h4>
-              <ol>
-                {data.items.map((item) => {
-                  const r = a.responses.find((x) => x.itemId === item.id);
-                  return (
-                    <li key={item.id}>
-                      {r ? formatAnswer(item, r.answer) : <em>{t('tasks.noAnswer')}</em>}
-                      {a.hints
-                        .filter((h) => h.itemId === item.id)
-                        .map((h) => (
-                          <p key={h.requestedAt} className="hint">
-                            <strong>{t('studentWork.hint.label', { level: h.level })}</strong> {h.content}
-                          </p>
-                        ))}
-                    </li>
-                  );
-                })}
-              </ol>
-              <ParentEvaluation
-                attemptId={a.attemptId}
-                evaluation={a.evaluation}
-                items={data.items}
-                onRetried={() => void reload()}
-              />
-            </section>
-          ))}
+          {data.attempts.map((a) => {
+            const attemptItems = data.items.filter((i) => i.variantNo === a.variantNo);
+            return (
+              <section key={a.attemptId} className="attempt-review">
+                <h4>
+                  {t('tasks.attemptNo', { n: a.attemptNo })} ·{' '}
+                  {t(`attemptStatus.${a.status}`, { defaultValue: a.status })}
+                  {a.submittedAt && <> · {new Date(a.submittedAt).toLocaleString('uk-UA')}</>}
+                </h4>
+                <ol>
+                  {attemptItems.map((item) => {
+                    const r = a.responses.find((x) => x.itemId === item.id);
+                    return (
+                      <li key={item.id}>
+                        {r ? formatAnswer(item, r.answer) : <em>{t('tasks.noAnswer')}</em>}
+                        {a.hints
+                          .filter((h) => h.itemId === item.id)
+                          .map((h) => (
+                            <p key={h.requestedAt} className="hint">
+                              <strong>{t('studentWork.hint.label', { level: h.level })}</strong> {h.content}
+                            </p>
+                          ))}
+                      </li>
+                    );
+                  })}
+                </ol>
+                <ParentEvaluation
+                  attemptId={a.attemptId}
+                  evaluation={a.evaluation}
+                  items={attemptItems}
+                  onRetried={() => void reload()}
+                />
+              </section>
+            );
+          })}
         </>
       )}
       <h3>{t('tasks.history')}</h3>

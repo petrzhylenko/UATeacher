@@ -29,4 +29,5 @@ tagged `vX.Y.Z` on `main`.
 
 ### Fixed
 - The «План» link in the parent console showed a raw text key instead of its label.
+- On a test with several variants, the attempt review on the task page listed the other variants' questions as unanswered; each attempt now shows only the questions it was given.
 
