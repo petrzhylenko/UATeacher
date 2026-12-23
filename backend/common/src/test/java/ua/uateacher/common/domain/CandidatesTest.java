@@ -107,6 +107,29 @@ class CandidatesTest {
     }
 
     @Test
+    void aLessonKeepsAtMostThreeLinksPreferringThoseItsPartsAgreeOn() {
+        Map<String, UUID> refs = new java.util.HashMap<>();
+        for (int i = 1; i <= 5; i++) refs.put("C" + i, UUID.randomUUID());
+        var merger = new TextbookCandidates();
+        merger.add(JSON.readTree("""
+                {"lessons":[{"title":"Іменник","label":"§4","firstPage":3,"lastPage":3,"materials":[],
+                  "competencyRefs":["C1","C2","C3","C4"],"issues":["CONTINUES_AFTER"],"confidence":0.9}]}
+                """), List.of(3), null);
+        merger.add(JSON.readTree("""
+                {"lessons":[{"title":"Іменник","label":"§4","firstPage":4,"lastPage":4,"materials":[],
+                  "competencyRefs":["C3","C2"],"issues":["STARTS_BEFORE"],"confidence":0.9},
+                 {"title":"Прикметник","label":"§5","firstPage":4,"lastPage":4,"materials":[],
+                  "competencyRefs":["C5","C4","C3","C2","C1"],"issues":[],"confidence":0.9}]}
+                """), List.of(4), null);
+        var out = merger.candidates(pages, refs, 3);
+        // both parts named C2 and C3; then the first part's order
+        assertThat(out.getFirst().payload().get("competencyRefs")).isEqualTo(List.of("C2", "C3", "C1"));
+        // one part: the model's order, the main outcome first
+        assertThat(out.get(1).payload().get("competencyRefs")).isEqualTo(List.of("C5", "C4", "C3"));
+        assertThat((List<?>) out.get(1).payload().get("competencyIds")).hasSize(3);
+    }
+
+    @Test
     void slicerCutsMaterialsBetweenQuotesKeepingNumbers() {
         Pages.Range range = pages.range(3, 4);
         var pieces = MaterialSlicer.slice(

@@ -1,6 +1,7 @@
 package ua.uateacher.common.domain;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -19,6 +20,8 @@ public final class TextbookCandidates {
     public static final String STARTS_BEFORE = "STARTS_BEFORE";
     public static final String QUOTE_NOT_FOUND = "QUOTE_NOT_FOUND";
     public static final String UNKNOWN_REF = "UNKNOWN_REF";
+    /** Links kept per lesson (UATCHR-0050): the outcomes it is mainly about. */
+    public static final int MAX_REFS = 3;
 
     /** A lesson being assembled from one or more chunks. */
     public static final class Lesson {
@@ -27,7 +30,9 @@ public final class TextbookCandidates {
         int firstPage;
         int lastPage;
         final List<Map<String, Object>> materials = new ArrayList<>();
-        final LinkedHashSet<String> refs = new LinkedHashSet<>();
+        /** Ref → how many parts of the lesson named it, in first-named order. */
+        final LinkedHashMap<String, Integer> refs = new LinkedHashMap<>();
+
         final LinkedHashSet<String> issues = new LinkedHashSet<>();
         Double confidence;
         UUID invocationId;
@@ -54,7 +59,7 @@ public final class TextbookCandidates {
                 mat.put("quote", m.path("quote").asString("").strip());
                 x.materials.add(mat);
             }
-            l.path("competencyRefs").forEach(r -> x.refs.add(r.asString()));
+            l.path("competencyRefs").forEach(r -> x.refs.putIfAbsent(r.asString(), 1));
             l.path("issues").forEach(i -> x.issues.add(i.asString()));
             x.confidence =
                     l.path("confidence").isNumber() ? l.path("confidence").asDouble() : null;
@@ -77,7 +82,7 @@ public final class TextbookCandidates {
         }
         prev.lastPage = Math.max(prev.lastPage, x.lastPage);
         prev.materials.addAll(x.materials);
-        prev.refs.addAll(x.refs);
+        x.refs.keySet().forEach(r -> prev.refs.merge(r, 1, Integer::sum));
         prev.issues.remove(CONTINUES_AFTER);
         x.issues.remove(STARTS_BEFORE);
         prev.issues.addAll(x.issues);
@@ -104,7 +109,12 @@ public final class TextbookCandidates {
             if (!allVerified && !l.materials.isEmpty()) issues.add(QUOTE_NOT_FOUND);
             List<String> ids = new ArrayList<>();
             List<String> refs = new ArrayList<>();
-            for (String r : l.refs) {
+            // a lesson split across chunks gets each part's links: keep those most parts named, then the first part's
+            // order (the model puts the main outcome first), at most MAX_REFS
+            List<String> ranked = new ArrayList<>(l.refs.keySet());
+            ranked.sort(Comparator.comparingInt((String r) -> -l.refs.get(r)));
+            for (String r : ranked) {
+                if (refs.size() >= MAX_REFS) break;
                 UUID id = refToCompetency.get(r);
                 if (Objects.isNull(id)) {
                     if (!issues.contains(UNKNOWN_REF)) issues.add(UNKNOWN_REF);
