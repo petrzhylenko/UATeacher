@@ -35,7 +35,31 @@ public interface PlanningMapper {
                 s.path("unscheduledTaskIds").size(),
                 s.path("missedItems").asInt(0),
                 s.path("supply").size(),
-                coverage);
+                coverage,
+                null);
+    }
+
+    /**
+     * The earlier run that stands when the inputs had not changed (P3): this call created and missed nothing, and
+     * {@code supplied} is what it requested (UATCHR-0049).
+     */
+    default PlanRunResponse unchanged(PlanRun r, int supplied) {
+        PlanRunResponse run = run(r);
+        return new PlanRunResponse(
+                run.planRunId(),
+                run.studentId(),
+                run.trigger(),
+                run.status(),
+                run.horizonFrom(),
+                run.horizonTo(),
+                run.startedAt(),
+                run.finishedAt(),
+                0,
+                run.unscheduledTasks(),
+                0,
+                supplied,
+                run.coverage(),
+                true);
     }
 
     default ScheduleItemResponse parentItem(ScheduleItem i) {
