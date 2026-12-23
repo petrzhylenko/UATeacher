@@ -6,6 +6,7 @@ import type { CurriculumSummary } from '../api/types';
 import { ErrorMessage } from '../components/ErrorMessage';
 import { useAction } from '../components/useAction';
 import { useLoad } from '../components/useLoad';
+import { PendingEnrollments } from './PendingEnrollments';
 
 type Kind = Schemas['CurriculumKind'];
 const KINDS: Kind[] = ['STANDARD_PROGRAM', 'MODEL_PROGRAM', 'SUBJECT_PROGRAM'];
@@ -17,6 +18,7 @@ export function CurriculaPage() {
   return (
     <div>
       <h2>{t('curricula.title')}</h2>
+      <PendingEnrollments />
       <ErrorMessage error={error} />
       <NewCurriculumForm />
       {data && data.length === 0 && <p>{t('curricula.empty')}</p>}

@@ -224,6 +224,96 @@ class OnboardingIT {
                         == 1);
     }
 
+    /** ARCH-11 §3.3, D-72: a pending enrollment is started later with an active version and opens its diagnostic. */
+    @Test
+    void aPendingEnrollmentStartsOnceItsCurriculumIsActive() throws Exception {
+        JsonNode run = validRun(null);
+        run = put("subjects", Map.of("subjects", List.of(Map.of("subjectCode", "UKR_LANGUAGE", "grade", 4))), run);
+        var done = mvc.post()
+                .uri("/api/parent/onboarding/complete")
+                .header("If-Match", etag(run))
+                .exchange();
+        assertThat(done.getResponse().getStatus())
+                .as(done.getResponse().getContentAsString())
+                .isEqualTo(200);
+        String enrollment = JSON.readTree(done.getResponse().getContentAsString())
+                .at("/pendingEnrollmentIds/0")
+                .asString();
+        String version = activeUkrainianCurriculum();
+
+        // the console offers the active version ("можна розпочати")
+        JsonNode pending = get("/api/parent/students").at("/0/enrollments/0");
+        assertThat(pending.path("status").asString()).isEqualTo("PENDING_CURRICULUM");
+        assertThat(pending.path("curriculumOptions").findValues("curriculumVersionId").stream()
+                        .map(JsonNode::asString))
+                .contains(version);
+
+        String start = "/api/parent/enrollments/" + enrollment + "/start";
+        assertThat(postJson(start, Map.of()))
+                .hasStatus(HttpStatus.BAD_REQUEST)
+                .bodyJson()
+                .extractingPath("$.errors[0].field")
+                .isEqualTo("curriculumVersionId");
+        assertThat(postJson(start, Map.of("curriculumVersionId", UUID.randomUUID())))
+                .hasStatus(HttpStatus.CONFLICT)
+                .bodyJson()
+                .extractingPath("$.code")
+                .isEqualTo("CURRICULUM_VERSION_NOT_ACTIVE");
+        assertThat(postJson(start, Map.of("curriculumVersionId", version, "textbookDocumentId", UUID.randomUUID())))
+                .hasStatus(HttpStatus.BAD_REQUEST)
+                .bodyJson()
+                .extractingPath("$.errors[0].code")
+                .isEqualTo("NOT_OFFERED");
+        assertThat(postJson(
+                        "/api/parent/enrollments/" + UUID.randomUUID() + "/start",
+                        Map.of("curriculumVersionId", version)))
+                .hasStatus(HttpStatus.NOT_FOUND);
+        assertThat(jdbc.sql("select status from curriculum.enrollment where id = :id::uuid")
+                        .param("id", enrollment)
+                        .query(String.class)
+                        .single())
+                .as("refused starts change nothing")
+                .isEqualTo("PENDING_CURRICULUM");
+
+        String queue = "test.enrollment-start." + UUID.randomUUID();
+        admin.declareQueue(new Queue(queue, true, false, false));
+        admin.declareBinding(BindingBuilder.bind(new Queue(queue))
+                .to(new TopicExchange(Topology.EVENTS))
+                .with("curriculum.enrollment.#"));
+        var started = postJson(start, Map.of("curriculumVersionId", version));
+        assertThat(started).hasStatus(HttpStatus.OK);
+        JsonNode view = JSON.readTree(started.getResponse().getContentAsString());
+        assertThat(view.path("status").asString()).isEqualTo("ACTIVE");
+        assertThat(view.path("curriculumOptions")).isEmpty();
+        assertThat(postJson(start, Map.of("curriculumVersionId", version)))
+                .hasStatus(HttpStatus.CONFLICT)
+                .bodyJson()
+                .extractingPath("$.code")
+                .isEqualTo("ENROLLMENT_NOT_PENDING");
+
+        var m = rabbit.receive(queue, 10_000);
+        assertThat(m).isNotNull();
+        JsonNode event = JSON.readTree(new String(m.getBody(), java.nio.charset.StandardCharsets.UTF_8));
+        assertThat(event.at("/payload/change").asString()).isEqualTo("STARTED");
+        assertThat(event.at("/payload/curriculumVersionId").asString()).isEqualTo(version);
+        admin.deleteQueue(queue);
+        assertThat(jdbc.sql(
+                                "select count(*) from platform.audit_log where action = 'ENROLLMENT_STARTED' and entity_id = :id::uuid")
+                        .param("id", enrollment)
+                        .query(Integer.class)
+                        .single())
+                .isEqualTo(1);
+
+        // the diagnostic opens for the started subject, as for one started in the wizard (D-73)
+        await().atMost(Duration.ofSeconds(20))
+                .until(() -> jdbc.sql(
+                                        "select count(*) from assessment.diagnostic_session where enrollment_id = :e::uuid and status = 'IN_PROGRESS'")
+                                .param("e", enrollment)
+                                .query(Integer.class)
+                                .single()
+                        == 1);
+    }
+
     @Test
     void finishRevalidatesEveryStep() throws Exception {
         JsonNode run = validRun(null);
@@ -413,6 +503,15 @@ class OnboardingIT {
                         .content("{\"version\":" + version + "}"))
                 .hasStatus(HttpStatus.NO_CONTENT);
         return v;
+    }
+
+    private org.springframework.test.web.servlet.assertj.MvcTestResult postJson(String uri, Object body)
+            throws Exception {
+        return mvc.post()
+                .uri(uri)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(JSON.writeValueAsString(body))
+                .exchange();
     }
 
     private String post(String uri, Object body) throws Exception {
