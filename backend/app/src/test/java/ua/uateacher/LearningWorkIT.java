@@ -510,6 +510,9 @@ class LearningWorkIT {
                 .containsOnly(1, 2)
                 .hasSize(firstItems.size() * 2);
         assertThat(detail.at("/task/itemCount").asInt()).isEqualTo(firstItems.size());
+        // each attempt says which variant it answered, so the parent's review shows only those items
+        assertThat(detail.path("attempts").findValues("variantNo").stream().map(JsonNode::asInt))
+                .containsExactlyInAnyOrder(1, 2);
         assertThatThrownBy(() -> jdbc.sql("update work.task_item set points = 9 where task_id = :t and variant_no = 2")
                         .param("t", UUID.fromString(taskId))
                         .update())

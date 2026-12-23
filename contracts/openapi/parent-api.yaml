@@ -2065,7 +2065,7 @@ components:
       enum: [DRAFT, SUBMITTED, EVALUATED]
     ParentAttemptResponse:
       type: object
-      required: [attemptId, attemptNo, status, startedAt, responses, hints]
+      required: [attemptId, attemptNo, status, startedAt, responses, hints, variantNo]
       properties:
         attemptId: {type: string, format: uuid}
         attemptNo: {type: integer}
@@ -2075,6 +2075,7 @@ components:
         responses: {type: array, items: {$ref: '#/components/schemas/AttemptResponseItem'}}
         evaluation: {$ref: '#/components/schemas/ParentEvaluationResponse'}
         hints: {type: array, items: {$ref: '#/components/schemas/HintEntryResponse'}}
+        variantNo: {type: integer, description: 'Variant of the items this attempt answered (W5); matches ParentTaskItemResponse.variantNo'}
     HintEntryResponse:
       description: A Trainer hint the student asked for; each lowers the independence of the evidence (ARCH-01 §5.1)
       type: object
