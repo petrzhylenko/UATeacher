@@ -16,6 +16,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
 import tools.jackson.databind.json.JsonMapper;
+import ua.uateacher.common.domain.GenderedForms;
 import ua.uateacher.integration.llm.AiException;
 import ua.uateacher.integration.llm.ContentPart;
 import ua.uateacher.integration.llm.Effort;
@@ -46,7 +47,8 @@ public class AnswerEvaluatorImpl implements AnswerEvaluator {
     static final int MAX_SPREAD = 10;
     private static final int MAX_PRIMARY_ATTEMPTS = 2;
     private static final JsonMapper JSON = JsonMapper.shared();
-    private static final String ROLE_WORD = "учень";
+    /** Gender-neutral, as the prompt asks of the model (D-120, ARCH-09 §6.2). */
+    private static final String ROLE_WORD = "дитина";
 
     private final AiGateway ai;
     private final EvaluationProposalValidator validator;
@@ -165,6 +167,15 @@ public class AnswerEvaluatorImpl implements AnswerEvaluator {
     private Checked check(LlmResult r, Map<String, GradingInput.Item> byRef, GradingInput in) {
         try {
             EvaluationProposal p = JSON.treeToValue(r.json(), EvaluationProposal.class);
+            int gendered = GenderedForms.count(p.feedbackUk())
+                    + p.items().stream()
+                            .mapToInt(i -> GenderedForms.count(i.justification()))
+                            .sum();
+            if (gendered > 0)
+                log.warn(
+                        "Evaluation output of invocation {} has {} gendered form(s) (D-120)",
+                        r.invocationId(),
+                        gendered);
             return new Checked(p, validator.validate(p, byRef, in.errorCodes().keySet()));
         } catch (RuntimeException e) {
             log.warn("Evaluation output of invocation {} could not be read: {}", r.invocationId(), e.getMessage());

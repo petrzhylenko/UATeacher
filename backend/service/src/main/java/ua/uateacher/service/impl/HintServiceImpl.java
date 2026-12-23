@@ -17,6 +17,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.util.StringUtils;
 import tools.jackson.databind.JsonNode;
 import ua.uateacher.common.domain.AttemptStatus;
+import ua.uateacher.common.domain.GenderedForms;
 import ua.uateacher.common.domain.MaterialKind;
 import ua.uateacher.common.domain.TaskMode;
 import ua.uateacher.common.exception.ErrorCode;
@@ -60,12 +61,15 @@ import ua.uateacher.service.support.HintGuard;
 @Slf4j
 public class HintServiceImpl implements HintService {
     static final String PROMPT = "item-hint";
-    static final String PROMPT_VERSION = "v1";
+    /** v2: gender-neutral hints (D-120). */
+    static final String PROMPT_VERSION = "v2";
+
     static final int MAX_LEVEL = 3;
     static final int MAX_PER_ATTEMPT = 10; // ARCH-06 rate limit
     private static final int LESSON_CHARS = 4000;
     private static final int HINT_MAX = 500;
-    private static final String ROLE_WORD = "учень";
+    /** Gender-neutral, as the prompt asks of the model (D-120, ARCH-09 §6.2). */
+    private static final String ROLE_WORD = "дитина";
 
     private final TaskAttemptRepository attempts;
     private final TaskItemRepository items;
@@ -104,6 +108,9 @@ public class HintServiceImpl implements HintService {
                 log.warn("Hint for item {} rejected on call {}: empty or reveals the answer", itemId, call);
                 continue;
             }
+            int gendered = GenderedForms.count(text);
+            if (gendered > 0)
+                log.warn("Hint of invocation {} has {} gendered form(s) (D-120)", r.invocationId(), gendered);
             accepted = r;
             content = text;
         }

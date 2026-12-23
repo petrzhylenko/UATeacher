@@ -14,7 +14,8 @@ import ua.uateacher.service.model.GradingInput;
  */
 public interface AnswerEvaluator {
     String PROMPT = "evaluate-answer";
-    String PROMPT_VERSION = "v1";
+    /** v2: gender-neutral feedback and justifications (D-120). */
+    String PROMPT_VERSION = "v2";
 
     enum Verdict {
         ACCEPTED,
