@@ -9,10 +9,13 @@ key() { python3 -c 'import base64, secrets; print(base64.b64encode(secrets.token
 add_login_secrets() {
   grep -q '^UAT_TOTP_KEY=' "$ENV" || echo "UAT_TOTP_KEY=$(key)" >> "$ENV"
   grep -q '^UAT_DEV_PARENT_PASSWORD=' "$ENV" || echo "UAT_DEV_PARENT_PASSWORD=$(pw)" >> "$ENV"
+  # pgAdmin (deploy/dev/compose.tools.yaml)
+  grep -q '^UAT_PGADMIN_EMAIL=' "$ENV" || echo "UAT_PGADMIN_EMAIL=admin@uateacher.local" >> "$ENV"
+  grep -q '^UAT_PGADMIN_PASSWORD=' "$ENV" || echo "UAT_PGADMIN_PASSWORD=$(pw)" >> "$ENV"
 }
 if [[ -f $ENV ]]; then
   add_login_secrets
-  echo "$ENV exists; login secrets added if they were missing (delete the file to regenerate everything)."
+  echo "$ENV exists; login and tool secrets added if they were missing (delete the file to regenerate everything)."
   exit 0
 fi
 mkdir -p "$DIR/.secrets"; chmod 700 "$DIR/.secrets"

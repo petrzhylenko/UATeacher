@@ -1,0 +1,25 @@
+# Development-only tools on top of deploy/stores/compose.yaml (same project, same network); never used in production.
+#   docker compose --env-file deploy/dev/.env -f deploy/stores/compose.yaml -f deploy/dev/compose.tools.yaml up -d pgadmin
+# pgAdmin: http://127.0.0.1:5050, login UAT_PGADMIN_EMAIL / UAT_PGADMIN_PASSWORD from deploy/dev/.env; the UATeacher
+# database is registered already (it asks once for UAT_DB_PASSWORD; tick "Save password").
+services:
+  pgadmin:
+    image: dpage/pgadmin4:9.20@sha256:be5b963a2c81bef2aef121e88d0258842b9594f096d83eb95ab6b11f071e1077
+    profiles: [tools]
+    environment:
+      PGADMIN_DEFAULT_EMAIL: ${UAT_PGADMIN_EMAIL:-admin@uateacher.local}
+      PGADMIN_DEFAULT_PASSWORD: ${UAT_PGADMIN_PASSWORD:?set UAT_PGADMIN_PASSWORD (run deploy/dev/init-secrets.sh)}
+      PGADMIN_CONFIG_ALLOW_SPECIAL_EMAIL_DOMAINS: "['local']"
+      PGADMIN_CONFIG_GLOBALLY_DELIVERABLE: "False"
+      PGADMIN_CONFIG_UPGRADE_CHECK_ENABLED: "False"
+      PGADMIN_DISABLE_POSTFIX: "true"
+    ports: ["127.0.0.1:${UAT_PGADMIN_PORT:-5050}:80"]
+    volumes:
+      - pgadmin:/var/lib/pgadmin
+      - ../dev/pgadmin/servers.json:/pgadmin4/servers.json:ro,z   # relative to deploy/stores (the first -f file); z: SELinux relabel
+    depends_on:
+      postgres: {condition: service_healthy}
+    restart: unless-stopped
+
+volumes:
+  pgadmin:
