@@ -1320,7 +1320,7 @@ components:
     DocumentVersionStatus:
       type: string
       enum: [UPLOADED, PROCESSING, EXTRACTED, IN_REVIEW, ACTIVE, SUPERSEDED, FAILED]
-    ProposalType: {type: string, enum: [COMPETENCY, LEARNING_MATERIAL]}
+    ProposalType: {type: string, enum: [COMPETENCY, LEARNING_MATERIAL, COMPETENCY_DEPENDENCY]}
     ProposalStatus: {type: string, enum: [PENDING, APPROVED, EDITED, REJECTED, APPLIED]}
     PageSource: {type: string, enum: [TEXT_LAYER, VISION, NONE]}
     ExtractionKind: {type: string, enum: [PROGRAM, TEXTBOOK]}

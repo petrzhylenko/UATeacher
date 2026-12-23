@@ -1,0 +1,26 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:uateacher:ai:competency-dependencies:v1",
+  "title": "Prerequisite link proposals (PROPOSE_DEPENDENCIES v1)",
+  "description": "Prerequisite links between the program outcomes of one extraction run, referenced as P<n>.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["dependencies"],
+  "properties": {
+    "dependencies": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["competencyRef", "prerequisiteRef", "strength", "rationale", "confidence"],
+        "properties": {
+          "competencyRef": { "type": "string", "description": "The outcome that builds on the prerequisite, e.g. P12" },
+          "prerequisiteRef": { "type": "string", "description": "The outcome learned first, e.g. P3" },
+          "strength": { "type": "string", "enum": ["REQUIRED", "RECOMMENDED"] },
+          "rationale": { "type": "string", "description": "One short sentence in Ukrainian for the parent" },
+          "confidence": { "type": "number" }
+        }
+      }
+    }
+  }
+}

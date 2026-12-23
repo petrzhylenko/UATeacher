@@ -34,6 +34,16 @@ export interface CompetencyPayload {
   grade: number;
 }
 
+/** A prerequisite link proposed between two outcomes of the same run (D-118); approved or rejected as proposed. */
+export interface DependencyPayload {
+  competencyProposalId: string;
+  prerequisiteProposalId: string;
+  strength: 'REQUIRED' | 'RECOMMENDED';
+  rationale: string;
+  competencyStatement: string;
+  prerequisiteStatement: string;
+}
+
 export interface MaterialPayloadItem {
   kind: 'THEORY' | 'EXERCISE' | 'READING_TEXT';
   label: string;

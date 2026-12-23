@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import type { CompetencyPayload, LessonPayload, Proposal } from '../api/types';
+import type { CompetencyPayload, DependencyPayload, LessonPayload, Proposal } from '../api/types';
 
 interface Props {
   proposal: Proposal;
@@ -19,6 +19,7 @@ export function ProposalCard({ proposal: p, selected, busy, onSelect, onApprove,
   const payload = (p.editedPayload ?? p.payload) as CompetencyPayload | LessonPayload;
   const decided = p.status !== 'PENDING';
   const percent = p.confidence == null ? null : Math.round(p.confidence * 100);
+  const link = p.type === 'COMPETENCY_DEPENDENCY';
   return (
     <article
       className={`proposal ${selected ? 'selected' : ''} status-${p.status.toLowerCase()}`}
@@ -29,9 +30,11 @@ export function ProposalCard({ proposal: p, selected, busy, onSelect, onApprove,
         <span className="badge">{t(`proposalStatus.${p.status}`)}</span>
         <span>{t('common.page', { page: p.sourcePage })}</span>
         {percent != null && <span>{t('review.confidence', { percent })}</span>}
-        <span className={p.quoteVerified ? 'ok' : 'warn'}>
-          {p.quoteVerified ? t('review.quoteOk') : t('review.quoteMissing')}
-        </span>
+        {!link && (
+          <span className={p.quoteVerified ? 'ok' : 'warn'}>
+            {p.quoteVerified ? t('review.quoteOk') : t('review.quoteMissing')}
+          </span>
+        )}
       </header>
       {p.issues.length > 0 && (
         <ul className="issues">
@@ -50,6 +53,8 @@ export function ProposalCard({ proposal: p, selected, busy, onSelect, onApprove,
             onEdit(v);
           }}
         />
+      ) : link ? (
+        <DependencyView d={p.payload as unknown as DependencyPayload} />
       ) : p.type === 'COMPETENCY' ? (
         <CompetencyView c={payload as CompetencyPayload} />
       ) : (
@@ -60,9 +65,11 @@ export function ProposalCard({ proposal: p, selected, busy, onSelect, onApprove,
           <button onClick={onApprove} disabled={busy || p.status === 'APPROVED'}>
             {t('review.approve')}
           </button>
-          <button onClick={() => setEditing(true)} disabled={busy}>
-            {t('review.edit')}
-          </button>
+          {!link && (
+            <button onClick={() => setEditing(true)} disabled={busy}>
+              {t('review.edit')}
+            </button>
+          )}
           <button onClick={onReject} disabled={busy || (decided && p.status === 'REJECTED')}>
             {t('review.reject')}
           </button>
@@ -80,6 +87,21 @@ function CompetencyView({ c }: { c: CompetencyPayload }) {
         {c.code && <strong>[{c.code}] </strong>}
         {c.statement}
       </p>
+    </div>
+  );
+}
+
+function DependencyView({ d }: { d: DependencyPayload }) {
+  const { t } = useTranslation();
+  return (
+    <div>
+      <div className="path">
+        {t('review.prerequisite')} · <span className="badge">{t(`strength.${d.strength}`)}</span>
+      </div>
+      <p>
+        {t('review.dependency', { prerequisite: d.prerequisiteStatement, competency: d.competencyStatement })}
+      </p>
+      {d.rationale && <p className="muted">{d.rationale}</p>}
     </div>
   );
 }

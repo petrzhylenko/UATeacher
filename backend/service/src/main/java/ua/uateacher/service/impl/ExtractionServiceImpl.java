@@ -15,6 +15,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
 import tools.jackson.databind.json.JsonMapper;
 import ua.uateacher.common.domain.Candidate;
+import ua.uateacher.common.domain.DependencyCandidates;
 import ua.uateacher.common.domain.ExtractionKind;
 import ua.uateacher.common.domain.PageSource;
 import ua.uateacher.common.domain.Pages;
@@ -59,6 +60,7 @@ import ua.uateacher.service.model.ExtractionOutcome;
 @Slf4j
 public class ExtractionServiceImpl implements ExtractionService {
     static final String PROGRAM_PROMPT = "extract-program";
+    static final String DEPENDENCY_PROMPT = "propose-dependencies";
     static final String TEXTBOOK_PROMPT = "extract-textbook";
     static final String VERSION = "v1";
     private static final JsonMapper JSON = JsonMapper.shared();
@@ -122,7 +124,11 @@ public class ExtractionServiceImpl implements ExtractionService {
             }
             tx.executeWithoutResult(s -> {
                 int ordinal = 1;
-                for (Candidate c : r.candidates()) proposals.save(proposal(h, v.id(), run.getId(), ordinal++, c));
+                List<UUID> ids = new ArrayList<>();
+                for (Candidate c : r.candidates())
+                    ids.add(proposals
+                            .save(proposal(h, v.id(), run.getId(), ordinal++, withProposalIds(c, ids)))
+                            .getId());
                 finishInTx(
                         run.getId(),
                         RunStatus.SUCCEEDED,
@@ -157,7 +163,65 @@ public class ExtractionServiceImpl implements ExtractionService {
             else out.addAll(checker.from(r.json(), pageNumbers(chunk), r.invocationId()));
             chunkDone(runId, Objects.isNull(r));
         }
+        out.addAll(dependencies(v, feature, out));
         return new Collected(out, failed);
+    }
+
+    /**
+     * Prerequisite links between the run's outcomes (D-118, S-04.3): one call after the chunks. Programs print no
+     * prerequisites, so the links are the model's proposal, reviewed like the outcomes; without them the diagnostic and
+     * gating have no graph. A failed call only leaves the run without links.
+     */
+    private List<Candidate> dependencies(DocumentVersionView v, String feature, List<Candidate> competencies) {
+        if (competencies.size() < 2) return List.of();
+        var request = LlmRequest.builder()
+                .purpose("PROPOSE_DEPENDENCIES")
+                .promptName(DEPENDENCY_PROMPT)
+                .promptVersion(VERSION)
+                .tier(ModelTier.EXTRACTION)
+                .effort(Effort.MEDIUM)
+                .featureContext(feature)
+                .maxTokens(32000)
+                .relatedEntityType("DocumentVersion")
+                .relatedEntityId(v.id())
+                .part(ContentPart.text(
+                        PromptGuard.untrusted("program_outcomes", "", DependencyCandidates.outcomes(competencies))))
+                .part(ContentPart.text("Запропонуй залежності між цими результатами навчання."))
+                .build();
+        try {
+            LlmResult r = ai.call(request);
+            List<Candidate> links = DependencyCandidates.from(r.json(), competencies, r.invocationId());
+            log.info(
+                    "Version {}: {} prerequisite link(s) proposed for {} outcomes",
+                    v.id(),
+                    links.size(),
+                    competencies.size());
+            return links;
+        } catch (AiException e) {
+            if (e.reason() == AiException.Reason.INVALID_OUTPUT || e.reason() == AiException.Reason.REFUSED) {
+                log.warn("Prerequisite links of version {} skipped: {}", v.id(), e.getMessage());
+                return List.of();
+            }
+            throw e;
+        }
+    }
+
+    /** A dependency candidate refers to outcomes by index; the proposal refers to their proposals. */
+    private static Candidate withProposalIds(Candidate c, List<UUID> savedIds) {
+        if (!DependencyCandidates.TYPE.equals(c.type())) return c;
+        Map<String, Object> payload = new LinkedHashMap<>(c.payload());
+        payload.put("competencyProposalId", savedIds.get((int) payload.remove(DependencyCandidates.COMPETENCY_INDEX)));
+        payload.put(
+                "prerequisiteProposalId", savedIds.get((int) payload.remove(DependencyCandidates.PREREQUISITE_INDEX)));
+        return new Candidate(
+                c.type(),
+                c.sourcePage(),
+                c.sourceQuote(),
+                c.quoteVerified(),
+                c.confidence(),
+                c.issues(),
+                payload,
+                c.modelInvocationId());
     }
 
     private Collected textbook(

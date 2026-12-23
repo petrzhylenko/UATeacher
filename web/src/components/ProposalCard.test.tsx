@@ -83,4 +83,36 @@ describe('ProposalCard', () => {
     expect(onApprove).toHaveBeenCalledOnce();
     expect(onSelect).not.toHaveBeenCalled();
   });
+
+  it('shows a proposed prerequisite link that can be approved or rejected but not edited', () => {
+    render(
+      <ProposalCard
+        proposal={{
+          ...proposal,
+          type: 'COMPETENCY_DEPENDENCY',
+          quoteVerified: true,
+          issues: [],
+          payload: {
+            competencyProposalId: 'p2',
+            prerequisiteProposalId: 'p1',
+            strength: 'REQUIRED',
+            rationale: 'Склади читають за звуками.',
+            competencyStatement: 'читає склади',
+            prerequisiteStatement: 'розрізняє звуки і букви',
+          },
+        }}
+        selected={false}
+        busy={false}
+        onSelect={vi.fn()}
+        onApprove={vi.fn()}
+        onReject={vi.fn()}
+        onEdit={vi.fn()}
+      />,
+    );
+    expect(screen.getByText('«розрізняє звуки і букви» потрібне, щоб «читає склади»')).toBeInTheDocument();
+    expect(screen.getByText('обов’язково')).toBeInTheDocument();
+    expect(screen.getByText('Склади читають за звуками.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Схвалити' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Редагувати' })).toBeNull();
+  });
 });

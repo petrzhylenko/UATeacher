@@ -31,6 +31,8 @@ public class ProposalPayloadValidator {
         List<FieldViolation> errors = switch (type) {
             case COMPETENCY -> competency(payload, v);
             case LEARNING_MATERIAL -> material(payload, v);
+            // a prerequisite link is approved or rejected as proposed (D-118)
+            case COMPETENCY_DEPENDENCY -> List.of(new FieldViolation("payload", "NOT_EDITABLE"));
         };
         throwIfViolations(errors, ErrorCode.VALIDATION_FAILED);
     }
