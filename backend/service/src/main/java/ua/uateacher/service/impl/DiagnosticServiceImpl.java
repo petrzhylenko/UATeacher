@@ -365,9 +365,16 @@ public class DiagnosticServiceImpl implements DiagnosticService {
                         .map(m -> new TaskContextPack.Material(
                                 m.getId(), "LESSON", m.getLabel(), m.getTitle(), truncate(m.getTextContent())))
                         .toList();
-        List<String> previous = asked.stream()
+        // the whole item as the student saw it: a follow-up must not reuse its words or examples (UATCHR-0045)
+        List<DiagnosticItemGenerator.Asked> previous = asked.stream()
                 .filter(i -> i.getCompetencyId().equals(c.getId()))
-                .map(i -> i.getPrompt().path("text").asString(""))
+                .map(i -> new DiagnosticItemGenerator.Asked(
+                        i.getPrompt().path("text").asString(""),
+                        i.getPrompt()
+                                .path("options")
+                                .valueStream()
+                                .map(JsonNode::asString)
+                                .toList()))
                 .toList();
         return new Planned(
                 s.getId(),

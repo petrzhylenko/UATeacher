@@ -17,7 +17,7 @@ public interface DiagnosticItemGenerator {
 
     /**
      * @param materials lessons linked to the competency, for level and wording only
-     * @param previousTexts questions already asked about this competency in the session
+     * @param previous items already asked about this competency in the session, as the student saw them
      * @param namesToHide the student's names, removed from material text
      */
     record Request(
@@ -28,8 +28,11 @@ public interface DiagnosticItemGenerator {
             int grade,
             int difficulty,
             List<TaskContextPack.Material> materials,
-            List<String> previousTexts,
+            List<Asked> previous,
             Collection<String> namesToHide) {}
+
+    /** An item already asked: its text and options, never its answer key. */
+    record Asked(String text, List<String> options) {}
 
     record Accepted(GeneratedTaskOutput.Item item, String traceId, List<UUID> invocationIds) {}
 
