@@ -85,4 +85,40 @@ describe('TasksPage', () => {
       params: { query: { subjectCode: 'UKR_LANGUAGE', grade: 3 } },
     });
   });
+
+  it('offers only started subjects and points to «Програми» for a pending one', async () => {
+    vi.spyOn(client, 'GET').mockImplementation(((path: string) => {
+      if (path === '/students')
+        return ok([
+          {
+            ...student,
+            enrollments: [
+              ...student.enrollments,
+              {
+                enrollmentId: 'e2',
+                subjectCode: 'MATH',
+                subjectName: 'Математика',
+                grade: 3,
+                status: 'PENDING_CURRICULUM',
+                curriculumOptions: [],
+                textbookOptions: [],
+              },
+            ],
+          },
+        ]);
+      return ok([]);
+    }) as never);
+    render(
+      <MemoryRouter>
+        <TasksPage />
+      </MemoryRouter>,
+    );
+    expect(await screen.findByText(/Ще не розпочато: Математика/)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Розпочати на сторінці «Програми»' })).toHaveAttribute(
+      'href',
+      '/curricula',
+    );
+    const subjects = screen.getByLabelText('Предмет');
+    expect(Array.from((subjects as HTMLSelectElement).options).map((o) => o.value)).toEqual(['e1']);
+  });
 });
