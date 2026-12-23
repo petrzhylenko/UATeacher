@@ -93,7 +93,7 @@ class LearningWorkIT {
             r -> FakeLlmProvider.text("Подумай, яка частина слова спільна для всіх споріднених слів.");
     final List<LlmProvider.Request> diagnosticCalls = new CopyOnWriteArrayList<>();
     volatile Function<LlmProvider.Request, LlmProvider.Response> diagnosticResponder =
-            r -> FakeLlmProvider.text(diagnosticItem());
+            r -> FakeLlmProvider.text(diagnosticItem(askedBefore(r)));
 
     UUID student;
     UUID enrollment;
@@ -933,12 +933,21 @@ class LearningWorkIT {
 
     // ------------------------------------------------------------------ diagnostic (S-07.6)
 
-    /** A key-checked diagnostic question: option 0 is right. */
-    private static String diagnosticItem() {
+    /** A key-checked diagnostic question, a new one for each earlier item of its competency: option 0 is right. */
+    private static String diagnosticItem(int variant) {
+        if (variant == 0) return """
+                    {"item": {"type": "SINGLE_CHOICE", "text": "Яке слово спільнокореневе до слова «ліс»?",
+                      "options": ["лісовий", "лиса", "ліжко"], "correctOptions": [0], "blankAnswers": [],
+                      "numericAnswer": null, "tolerance": 0}}""";
         return """
-                {"item": {"type": "SINGLE_CHOICE", "text": "Яке слово спільнокореневе до слова «ліс»?",
-                  "options": ["лісовий", "лиса", "ліжко"], "correctOptions": [0], "blankAnswers": [],
-                  "numericAnswer": null, "tolerance": 0}}""";
+                {"item": {"type": "SINGLE_CHOICE", "text": "Яке слово спільнокореневе до слова «вода» (#)?",
+                  "options": ["водяний #", "водій #", "вогонь #"], "correctOptions": [0], "blankAnswers": [],
+                  "numericAnswer": null, "tolerance": 0}}""".replace("#", String.valueOf(variant));
+    }
+
+    /** How many earlier items of the competency the request lists. */
+    private static int askedBefore(LlmProvider.Request r) {
+        return FakeLlm.allText(r).split("\n- Питання: ", -1).length - 1;
     }
 
     private JsonNode awaitDiagnosticItem() {
@@ -964,6 +973,9 @@ class LearningWorkIT {
     @Test
     void theDiagnosticProbesDownOnFailureAndBecomesEvidence() throws Exception {
         answerGeneration(r -> FakeLlmProvider.text("{}"));
+        // the model first repeats the earlier item, as in the M1 demo; told so, it writes a new one (UATCHR-0045)
+        diagnosticResponder = r -> FakeLlmProvider.text(
+                diagnosticItem(FakeLlm.allText(r).contains("REPEATS_PREVIOUS_QUESTION") ? askedBefore(r) : 0));
         UUID prerequisite = competency("UKR-2-04", "Розрізняє корінь і закінчення", UUID.randomUUID());
         requires(competency, prerequisite);
 
@@ -1001,7 +1013,16 @@ class LearningWorkIT {
         // two wrong answers settle it as failed: the REQUIRED prerequisite is probed next, one step easier
         answerDiagnostic(session, 1);
         session = awaitDiagnosticItem();
-        assertThat(FakeLlm.allText(diagnosticCalls.get(1))).contains("Уже поставлені питання", "спільнокореневе");
+        String followUp = FakeLlm.allText(diagnosticCalls.get(1));
+        assertThat(followUp)
+                .contains("Уже поставлені питання", "не бери з них слова")
+                .contains("- Питання: Яке слово спільнокореневе до слова «ліс»?")
+                .contains("Варіанти: лісовий; лиса; ліжко")
+                .doesNotContain("correctOptions");
+        assertThat(FakeLlm.allText(diagnosticCalls.get(2)))
+                .as("the repeat is rejected and regenerated with the problems named")
+                .contains("REPEATS_PREVIOUS_QUESTION", "REUSES_PREVIOUS_OPTIONS");
+        assertThat(session.at("/item/text").asString()).contains("«вода»");
         answerDiagnostic(session, 2);
         session = awaitDiagnosticItem();
         assertThat(diagnosticCalls.getLast().featureContext()).contains("[UKR-2-04]", "Складність: 2 з 5");
@@ -1061,7 +1082,7 @@ class LearningWorkIT {
                         .asString())
                 .isEqualTo("GENERATION_INVALID");
 
-        diagnosticResponder = r -> FakeLlmProvider.text(diagnosticItem());
+        diagnosticResponder = r -> FakeLlmProvider.text(diagnosticItem(askedBefore(r)));
         studentPost("/api/student/diagnostics/" + id + "/resume", null, HttpStatus.OK);
         JsonNode session = awaitDiagnosticItem();
         assertThat(session.path("failed").asBoolean()).isFalse();

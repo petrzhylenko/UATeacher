@@ -3,8 +3,11 @@ package ua.uateacher.service.impl;
 import java.time.Clock;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Objects;
+import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.bson.types.ObjectId;
@@ -12,6 +15,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
 import tools.jackson.databind.json.JsonMapper;
 import ua.uateacher.common.domain.CheckMode;
+import ua.uateacher.common.domain.QuoteMatcher;
 import ua.uateacher.common.security.RequestContext;
 import ua.uateacher.integration.llm.AiException;
 import ua.uateacher.integration.llm.ContentPart;
@@ -58,6 +62,7 @@ public class DiagnosticItemGeneratorImpl implements DiagnosticItemGenerator {
                         .item()
                         .asTaskItem();
                 problems = new ArrayList<>(validator.validateItem(item));
+                problems.addAll(repeats(item, req.previous()));
                 var type = TaskItemContent.supportedType(item.type());
                 if (Objects.nonNull(type) && TaskItemContent.checkMode(type) != CheckMode.DETERMINISTIC)
                     problems.add("NOT_KEY_CHECKED");
@@ -98,9 +103,13 @@ public class DiagnosticItemGeneratorImpl implements DiagnosticItemGenerator {
                 .relatedEntityId(req.competencyId());
         for (TaskContextPack.Material m : req.materials()) b.part(ContentPart.text(material(m, req)));
         StringBuilder task = new StringBuilder("Склади одне діагностичне питання.");
-        if (!req.previousTexts().isEmpty()) {
-            task.append("\nУже поставлені питання до цього результату (не повторюй їх):");
-            req.previousTexts().forEach(t -> task.append("\n- ").append(t));
+        if (!req.previous().isEmpty()) {
+            task.append("\nУже поставлені питання до цього результату. Не повторюй їх і не бери з них слова, речення"
+                    + " чи приклади: учень їх уже бачив.");
+            for (DiagnosticItemGenerator.Asked a : req.previous()) {
+                task.append("\n- Питання: ").append(a.text());
+                if (!a.options().isEmpty()) task.append("\n  Варіанти: ").append(String.join("; ", a.options()));
+            }
         }
         if (!previousProblems.isEmpty())
             task.append("\nПопередній варіант відхилено перевіркою з такими зауваженнями: ")
@@ -118,6 +127,35 @@ public class DiagnosticItemGeneratorImpl implements DiagnosticItemGenerator {
             };
             throw new GenerationFailedException(code, e.getMessage());
         }
+    }
+
+    /**
+     * The same question as an earlier one, or two or more of its options again: the student has seen them (the M1 demo
+     * repeated the words of the item before). Answered by one regeneration with the problem named.
+     */
+    static List<String> repeats(GeneratedTaskOutput.Item item, List<DiagnosticItemGenerator.Asked> previous) {
+        List<String> problems = new ArrayList<>();
+        String text = norm(item.text());
+        Set<String> options =
+                item.options().stream().map(DiagnosticItemGeneratorImpl::norm).collect(Collectors.toSet());
+        for (DiagnosticItemGenerator.Asked a : previous) {
+            if (!text.isEmpty() && text.equals(norm(a.text())) && !problems.contains("REPEATS_PREVIOUS_QUESTION"))
+                problems.add("REPEATS_PREVIOUS_QUESTION");
+            long shared = a.options().stream()
+                    .map(DiagnosticItemGeneratorImpl::norm)
+                    .filter(options::contains)
+                    .count();
+            if (shared >= 2 && !problems.contains("REUSES_PREVIOUS_OPTIONS")) problems.add("REUSES_PREVIOUS_OPTIONS");
+        }
+        return problems;
+    }
+
+    private static String norm(String s) {
+        return QuoteMatcher.normalize(s)
+                .toLowerCase(Locale.ROOT)
+                .replaceAll("[\\p{P}\\p{S}&&[^']]+", " ")
+                .replaceAll("\\s+", " ")
+                .strip();
     }
 
     static String featureContext(Request req) {

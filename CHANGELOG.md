@@ -30,6 +30,7 @@ tagged `vX.Y.Z` on `main`.
   after each failure; overdue tasks are marked.
 
 ### Fixed
+- A diagnostic follow-up question no longer reuses the words or answer options of the question before it: the model now sees the whole earlier question, and a repeat is rejected and written again.
 - Program outcomes on pages after a section heading no longer land in «Без розділу» when the pages are read in several parts: they keep the section in force, marked «розділ із попередніх сторінок» for review.
 - Program extraction no longer marks outcomes as duplicates just because they share an expected-result code, so «Схвалити впевнені» approves them; only the same outcome text for the same grade is a duplicate.
 - The planner now gives a student new work: when a subject has fewer than two open tasks, it asks for a task on the next textbook lesson that teaches a competency not yet learned, instead of waiting for gaps.
