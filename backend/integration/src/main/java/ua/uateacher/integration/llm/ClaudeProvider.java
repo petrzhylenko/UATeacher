@@ -108,6 +108,23 @@ public class ClaudeProvider implements LlmProvider {
         return b.build();
     }
 
+    /**
+     * What the API said, for the log (D-121): status, error type and code, the API's own message and the request id to
+     * quote to support. The message is the API's text about the request (for example "credit balance is too low",
+     * "prompt is too long"), never request or model content; it is cut to one line of at most 300 characters.
+     */
+    static String describe(AnthropicServiceException e) {
+        StringBuilder sb = new StringBuilder("HTTP ").append(e.statusCode());
+        e.type().ifPresent(t -> sb.append(' ').append(t.asString()));
+        e.errorCode().ifPresent(c -> sb.append(" [").append(c).append(']'));
+        e.apiMessage()
+                .map(m -> m.replaceAll("\\s+", " ").strip())
+                .filter(m -> !m.isEmpty())
+                .ifPresent(m -> sb.append(": ").append(m.length() > 300 ? m.substring(0, 300) + "…" : m));
+        e.requestId().ifPresent(id -> sb.append(" (request ").append(id).append(')'));
+        return sb.toString();
+    }
+
     @Override
     public Response call(Request r) {
         BetaMessage msg;
@@ -117,7 +134,7 @@ public class ClaudeProvider implements LlmProvider {
             throw new ProviderException("rate limited", false, true, e);
         } catch (AnthropicServiceException e) {
             boolean retryable = e.statusCode() >= 500 || e.statusCode() == 429 || e.statusCode() == 529;
-            throw new ProviderException("HTTP " + e.statusCode(), false, retryable, e);
+            throw new ProviderException(describe(e), false, retryable, e);
         } catch (AnthropicIoException e) {
             boolean timeout = e.getCause() instanceof java.io.InterruptedIOException;
             throw new ProviderException("I/O: " + e.getMessage(), timeout, true, e);
