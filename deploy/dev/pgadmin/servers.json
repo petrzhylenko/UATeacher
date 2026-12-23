@@ -1,0 +1,13 @@
+{
+  "Servers": {
+    "1": {
+      "Name": "UATeacher (dev)",
+      "Group": "UATeacher",
+      "Host": "postgres",
+      "Port": 5432,
+      "MaintenanceDB": "uateacher",
+      "Username": "uateacher",
+      "SSLMode": "prefer"
+    }
+  }
+}

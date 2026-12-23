@@ -10,6 +10,20 @@ cd web && npm install && npm run dev    # http://127.0.0.1:5173 (proxies /api to
 The backend reads the same `.env` values (`UAT_*`) from the environment; `bootRun` loads the repo-root `.env` and
 `deploy/dev/.env` automatically (both git-ignored).
 
+## pgAdmin (development only)
+
+```bash
+deploy/dev/init-secrets.sh    # once: adds UAT_PGADMIN_EMAIL / UAT_PGADMIN_PASSWORD to an existing .env
+docker compose --env-file deploy/dev/.env -f deploy/stores/compose.yaml -f deploy/dev/compose.tools.yaml \
+  --profile tools up -d pgadmin
+```
+
+- http://127.0.0.1:5050, log in with `UAT_PGADMIN_EMAIL` / `UAT_PGADMIN_PASSWORD` from `deploy/dev/.env`.
+- The server «UATeacher (dev)» is registered already (`deploy/dev/pgadmin/servers.json`); on first connect it asks
+  for `UAT_DB_PASSWORD` (tick "Save password"). Each module has its own schema (`curriculum`, `work`, `ai`, …).
+- `deploy/dev/compose.tools.yaml` is a separate file in the same compose project, behind the `tools` profile, so the
+  shared stores file (also used in production) does not change. Stop it with `... --profile tools stop pgadmin`.
+
 ## Logging in (E-02)
 
 - Parent console: http://127.0.0.1:5173/ — e-mail `parent@uateacher.local`, password `UAT_DEV_PARENT_PASSWORD` from
