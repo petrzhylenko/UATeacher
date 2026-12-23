@@ -16,11 +16,14 @@ public final class ProgramCandidates {
     public static final String DUPLICATE = "DUPLICATE";
     public static final String AMBIGUOUS_GRADE = "AMBIGUOUS_GRADE";
     public static final String PAGE_OUT_OF_CHUNK = "PAGE_OUT_OF_CHUNK";
+    /** Informational: the outcome had no headings and took the section in force from the outcomes before it. */
+    public static final String SECTION_INHERITED = "SECTION_INHERITED";
 
     private final Pages pages;
     private final int gradeFrom;
     private final int gradeTo;
     private final Set<String> seen = new HashSet<>();
+    private List<String> currentPath = List.of();
 
     public ProgramCandidates(Pages pages, int gradeFrom, int gradeTo) {
         this.pages = pages;
@@ -59,6 +62,12 @@ public final class ProgramCandidates {
                 if (!t.isEmpty()) nodePath.add(t);
             });
             Map<String, Object> payload = new LinkedHashMap<>();
+            // a chunk that starts inside a section has no heading on its pages: programs print outcomes in order, so
+            // the section in force is the one of the outcome before (UATCHR-0043)
+            if (nodePath.isEmpty() && !currentPath.isEmpty()) {
+                nodePath.addAll(currentPath);
+                issues.add(SECTION_INHERITED);
+            } else if (!nodePath.isEmpty()) currentPath = List.copyOf(nodePath);
             payload.put("code", code);
             payload.put("nodePath", nodePath);
             payload.put("statement", text);
@@ -74,6 +83,11 @@ public final class ProgramCandidates {
                     invocationId));
         }
         return out;
+    }
+
+    /** The headings in force after the outcomes seen so far; empty before the first heading. */
+    public List<String> currentPath() {
+        return currentPath;
     }
 
     /** Normalized, lower-case text without punctuation, for spotting the same outcome extracted twice. */

@@ -51,6 +51,31 @@ class CandidatesTest {
                 .containsExactly(List.of(), List.of(), List.of(), List.of("DUPLICATE"));
     }
 
+    /** A chunk that starts inside a section keeps that section (UATCHR-0043). */
+    @Test
+    void outcomesWithoutHeadingsInheritTheSectionInForce() {
+        var checker = new ProgramCandidates(pages, 3, 3);
+        assertThat(checker.currentPath()).isEmpty();
+        var first = checker.from(JSON.readTree("""
+                {"outcomes":[
+                  {"code":"","nodePath":[],"outcomeText":"читає вголос правильно і виразно","grade":3,"sourcePage":1,"sourceQuote":"читає вголос","confidence":0.9},
+                  {"code":"3 МОВ 2.1","nodePath":["3 клас","Читання"],"outcomeText":"читає вголос правильно","grade":3,"sourcePage":1,"sourceQuote":"читає вголос","confidence":0.9}]}
+                """), List.of(1), UUID.randomUUID());
+        assertThat(first.getFirst().payload().get("nodePath"))
+                .as("nothing to inherit before the first heading")
+                .isEqualTo(List.of());
+        assertThat(checker.currentPath()).containsExactly("3 клас", "Читання");
+        var next = checker.from(JSON.readTree("""
+                {"outcomes":[
+                  {"code":"3 МОВ 2.2","nodePath":[],"outcomeText":"розуміє прочитаний текст","grade":3,"sourcePage":2,"sourceQuote":"розуміє прочитаний текст","confidence":0.9},
+                  {"code":"3 МОВ 3.1","nodePath":["3 клас","Письмо"],"outcomeText":"відповідає на запитання до нього","grade":3,"sourcePage":2,"sourceQuote":"відповідає на запитання","confidence":0.9}]}
+                """), List.of(2), UUID.randomUUID());
+        assertThat(next.get(0).payload().get("nodePath")).isEqualTo(List.of("3 клас", "Читання"));
+        assertThat(next.get(0).issues()).containsExactly("SECTION_INHERITED");
+        assertThat(next.get(1).issues()).isEmpty();
+        assertThat(checker.currentPath()).containsExactly("3 клас", "Письмо");
+    }
+
     @Test
     void textbookLessonsAreMergedAcrossChunksAndRefsMapped() {
         UUID c1 = UUID.randomUUID();

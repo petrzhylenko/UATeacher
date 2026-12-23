@@ -145,8 +145,14 @@ public class ExtractionServiceImpl implements ExtractionService {
         List<Candidate> out = new ArrayList<>();
         int failed = 0;
         for (List<ParsedPage> chunk : chunks) {
+            // a chunk may start inside a section whose headings are on earlier pages (UATCHR-0043)
+            String context = checker.currentPath().isEmpty()
+                    ? feature
+                    : feature + "\nЗаголовки, що діють на початку цих сторінок (надруковані на попередніх сторінках;"
+                            + " став їх на початок nodePath, доки на сторінках не з'явиться новий заголовок): "
+                            + String.join(" › ", checker.currentPath());
             LlmResult r =
-                    call(v, PROGRAM_PROMPT, feature, chunk, "Витягни очікувані результати навчання з цих сторінок.");
+                    call(v, PROGRAM_PROMPT, context, chunk, "Витягни очікувані результати навчання з цих сторінок.");
             if (Objects.isNull(r)) failed++;
             else out.addAll(checker.from(r.json(), pageNumbers(chunk), r.invocationId()));
             chunkDone(runId, Objects.isNull(r));
