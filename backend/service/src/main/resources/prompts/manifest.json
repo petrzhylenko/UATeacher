@@ -21,6 +21,12 @@
       "purpose": "EXTRACT_TEXTBOOK",
       "schema": "ai/textbook-lessons.v1.schema.json",
       "sha256": "13c11521b449b51dec534ca0df594bf857296831f0b24d915d46ee850d4bd8a0"
+    },
+    "v2": {
+      "agent": "CURRICULUM",
+      "purpose": "EXTRACT_TEXTBOOK",
+      "schema": "ai/textbook-lessons.v1.schema.json",
+      "sha256": "b4e20ce8182ccfeaba78fe97588b14008ef44351de13a7a63a272058e0a3938e"
     }
   },
   "transcribe-page": {

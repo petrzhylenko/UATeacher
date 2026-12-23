@@ -340,3 +340,9 @@ API additions (ARCH-06 §6.3, to apply on acceptance): `GET /document-versions/{
 | ID | Decision | Why | Notes |
 |---|---|---|---|
 | D-122 | **P3 answer**: when the inputs hash is unchanged, `runPlanner` answers with the run that stands plus `unchanged: true` (optional field, contract), and its counts describe this call: `itemsCreated` and `missedItems` 0, `supplyRequested` the requests made now (D-115 supply still runs on this path). `GET /plan-runs/{id}` and the schedule's `latestRun` are the stored run, without the flag. The console says «План не змінився» and the requests of the call | Found in the M1 demo and again in UATCHR-0041: the answer repeated the earlier run's numbers, so it said "2 tasks requested" when none were, and supply made on this path was not reported | IT: an unchanged run has the flag, zero items and supply, the same coverage, and the stored run keeps its counts; the supply case that used to report 2 reports 0. Web test: the notice |
+
+### Lesson–outcome links (proposed 2026-12-23, built on the parent's request)
+
+| ID | Decision | Why | Notes |
+|---|---|---|---|
+| D-123 | **At most 3 outcome links per proposed lesson**: prompt `extract-textbook/v2` asks only for the outcomes a lesson is mainly about (its title topic and rule, the main one first), not those a single exercise touches on; `TextbookCandidates` keeps at most 3, ranking a lesson merged across chunks by how many parts named each outcome, then the first part's order. Program extraction stays on v1 | M1 demo review: lessons carried up to 6 links (a lesson on stress linked to written composition), and a lesson split across chunks got the union of every part's links. The links drive the planner's coverage and gaps, so noise there misdirects work | Unit test: the cap, the ranking across parts and the single-part order. Existing proposals are not changed; the parent still edits links on review |

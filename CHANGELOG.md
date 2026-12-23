@@ -30,6 +30,7 @@ tagged `vX.Y.Z` on `main`.
   after each failure; overdue tasks are marked.
 
 ### Fixed
+- A proposed textbook lesson now links to at most 3 programme outcomes, the ones it is mainly about, instead of every outcome an exercise touches on.
 - «Перепланувати» with nothing new now says «План не змінився» and how many tasks it requested, instead of repeating the previous plan's numbers as if they were new.
 - Tasks can no longer be requested for a subject that has not been started yet; the «Завдання» page lists only started subjects and points to «Програми» for the others.
 - Feedback on answers and Trainer hints no longer speak to every student in the masculine («ти зробив»): they use gender-neutral wording («у тебе вийшло», «тобі вдалося»).

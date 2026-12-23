@@ -63,6 +63,9 @@ public class ExtractionServiceImpl implements ExtractionService {
     static final String DEPENDENCY_PROMPT = "propose-dependencies";
     static final String TEXTBOOK_PROMPT = "extract-textbook";
     static final String VERSION = "v1";
+    /** v2: links only to the outcomes a lesson is mainly about, at most 3 (UATCHR-0050). */
+    static final String TEXTBOOK_VERSION = "v2";
+
     private static final JsonMapper JSON = JsonMapper.shared();
 
     private final AiGateway ai;
@@ -81,7 +84,9 @@ public class ExtractionServiceImpl implements ExtractionService {
         UUID h = RequestContext.householdId();
         int chunkSize = kind == ExtractionKind.PROGRAM ? props.programChunk() : props.textbookChunk();
         List<List<ParsedPage>> chunks = chunks(parsed, chunkSize);
-        String prompt = (kind == ExtractionKind.PROGRAM ? PROGRAM_PROMPT : TEXTBOOK_PROMPT) + "/" + VERSION;
+        String prompt = kind == ExtractionKind.PROGRAM
+                ? PROGRAM_PROMPT + "/" + VERSION
+                : TEXTBOOK_PROMPT + "/" + TEXTBOOK_VERSION;
         log.info(
                 "Extraction {} of version {} started: {} pages in {} chunks of {}",
                 kind,
@@ -264,7 +269,7 @@ public class ExtractionServiceImpl implements ExtractionService {
         var b = LlmRequest.builder()
                 .purpose(prompt.equals(PROGRAM_PROMPT) ? "EXTRACT_PROGRAM" : "EXTRACT_TEXTBOOK")
                 .promptName(prompt)
-                .promptVersion(VERSION)
+                .promptVersion(prompt.equals(TEXTBOOK_PROMPT) ? TEXTBOOK_VERSION : VERSION)
                 .tier(ModelTier.EXTRACTION)
                 .effort(Effort.MEDIUM)
                 .featureContext(feature)
