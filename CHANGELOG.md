@@ -29,6 +29,7 @@ tagged `vX.Y.Z` on `main`.
   after each failure; overdue tasks are marked.
 
 ### Fixed
+- Program outcomes on pages after a section heading no longer land in «Без розділу» when the pages are read in several parts: they keep the section in force, marked «розділ із попередніх сторінок» for review.
 - Program extraction no longer marks outcomes as duplicates just because they share an expected-result code, so «Схвалити впевнені» approves them; only the same outcome text for the same grade is a duplicate.
 - The planner now gives a student new work: when a subject has fewer than two open tasks, it asks for a task on the next textbook lesson that teaches a competency not yet learned, instead of waiting for gaps.
 - The «План» link in the parent console showed a raw text key instead of its label.

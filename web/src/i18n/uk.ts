@@ -117,6 +117,7 @@ export const uk = {
     SPLIT_ACROSS_PAGES: 'на двох сторінках',
     UNCLEAR_TEXT: 'нечіткий текст',
     PAGE_OUT_OF_CHUNK: 'неправильна сторінка',
+    SECTION_INHERITED: 'розділ із попередніх сторінок',
     CONTINUES_AFTER: 'продовжується далі',
     STARTS_BEFORE: 'почався раніше',
     NO_FITTING_OUTCOME: 'немає відповідного результату',

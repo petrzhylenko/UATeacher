@@ -259,6 +259,90 @@ class ContentPipelineIT {
     }
 
     // ------------------------------------------------------------------ textbook → materials
+    /** UATCHR-0043: a chunk that starts inside a section keeps it, and the model is told which headings are in force. */
+    @Test
+    void aSectionContinuesIntoTheNextChunk() throws Exception {
+        String unique = UUID.randomUUID().toString().substring(0, 6);
+        byte[] pdf = TestPdfs.pdf(List.of(
+                List.of("Навчальна програма " + unique, "Українська мова. 2 клас"),
+                List.of("Розділ 1. Взаємодія з іншими особами усно", "[2 МОВ 1.1] сприймає монологічне мовлення"),
+                List.of("[2 МОВ 1.2] переказує почуту інформацію своїми словами"),
+                List.of("[2 МОВ 1.3] ставить запитання до почутого"),
+                List.of("Розділ 2. Читання", "[2 МОВ 2.1] читає вголос правильно і виразно")));
+        fake.respondWith(r -> {
+            if (!FakeLlm.isProgram(r)) return FakeLlmProvider.text("{}");
+            List<Integer> pages = FakeLlm.pages(r);
+            if (pages.contains(2))
+                return FakeLlmProvider.text("{\"outcomes\":["
+                        + outcome(
+                                "2 МОВ 1.1",
+                                "Взаємодія з іншими особами усно",
+                                "сприймає монологічне мовлення",
+                                2,
+                                2,
+                                "сприймає монологічне мовлення",
+                                0.95)
+                        + ","
+                        + outcome(
+                                "2 МОВ 1.2",
+                                "Взаємодія з іншими особами усно",
+                                "переказує почуту інформацію своїми словами",
+                                2,
+                                3,
+                                "переказує почуту інформацію",
+                                0.95)
+                        + "]}");
+            // chunk 4–5: page 4 has no heading, so the model gives no path for it
+            return FakeLlmProvider.text("{\"outcomes\":["
+                    + outcome(
+                                    "2 МОВ 1.3",
+                                    "",
+                                    "ставить запитання до почутого",
+                                    2,
+                                    4,
+                                    "ставить запитання до почутого",
+                                    0.95)
+                            .replace("[\"\"]", "[]")
+                    + ","
+                    + outcome(
+                            "2 МОВ 2.1",
+                            "Читання",
+                            "читає вголос правильно і виразно",
+                            2,
+                            5,
+                            "читає вголос правильно і виразно",
+                            0.95)
+                    + "]}");
+        });
+
+        var uploaded = upload(pdf, "PROGRAM", "Програма " + unique, "UKR_LANGUAGE", 2);
+        UUID versionId = UUID.fromString(uploaded.path("documentVersionId").asString());
+        awaitStatus(versionId, "EXTRACTED");
+
+        var calls = fake.requests().stream().filter(FakeLlm::isProgram).toList();
+        assertThat(calls).hasSize(2);
+        assertThat(calls.get(0).featureContext()).doesNotContain("Заголовки, що діють");
+        assertThat(calls.get(1).featureContext())
+                .contains("Заголовки, що діють на початку цих сторінок")
+                .endsWith(": Взаємодія з іншими особами усно");
+
+        JsonNode proposals = json(mvc.get().uri("/api/parent/document-versions/{id}/proposals", versionId));
+        JsonNode inherited = find(proposals, "/payload/code", "2 МОВ 1.3");
+        assertThat(inherited.at("/payload/nodePath/0").asString()).isEqualTo("Взаємодія з іншими особами усно");
+        assertThat(inherited.path("issues").toString()).contains("SECTION_INHERITED");
+        assertThat(find(proposals, "/payload/code", "2 МОВ 2.1")
+                        .at("/payload/nodePath/0")
+                        .asString())
+                .isEqualTo("Читання");
+
+        // the inherited section is informational: bulk approve still takes it
+        JsonNode bulk = json(mvc.post()
+                .uri("/api/parent/document-versions/{id}/proposals/bulk-approve", versionId)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"minConfidence\":0.9}"));
+        assertThat(bulk.path("approved").asInt()).isEqualTo(4);
+    }
+
     @Test
     void textbookBecomesLessonsWithMaterialsAndCompetencyLinks() throws Exception {
         String unique = UUID.randomUUID().toString().substring(0, 6);
