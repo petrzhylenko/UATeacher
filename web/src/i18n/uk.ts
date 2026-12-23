@@ -81,6 +81,8 @@ export const uk = {
     counts:
       'Очікують: {{pending}} · Схвалено: {{approved}} · Відхилено: {{rejected}} · Застосовано: {{applied}}',
     filterAll: 'Усі',
+    prerequisite: 'Залежність (пропозиція ШІ)',
+    dependency: '«{{prerequisite}}» потрібне, щоб «{{competency}}»',
     bulkApprove: 'Схвалити впевнені (≥ {{percent}}%)',
     bulkApproved: 'Схвалено: {{count}}',
     complete: 'Завершити перевірку',

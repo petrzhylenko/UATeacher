@@ -12,4 +12,10 @@ public interface CurriculumDraftService {
 
     /** Adds one competency and the missing nodes of its path; returns the competency id. */
     UUID applyCompetency(ApplyCompetency command);
+
+    /**
+     * Adds an approved AI-proposed prerequisite link between two competencies of the same DRAFT subject (D-118);
+     * returns its id, or null when the link would close a cycle or is already there.
+     */
+    UUID applyDependency(UUID competencyId, UUID prerequisiteId, String strength);
 }

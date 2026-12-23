@@ -7,6 +7,14 @@
       "sha256": "79ef37cd014eba9d8285761f060e38b9e584187cd5ccf1a59b7735c20dc71c66"
     }
   },
+  "propose-dependencies": {
+    "v1": {
+      "agent": "CURRICULUM",
+      "purpose": "PROPOSE_DEPENDENCIES",
+      "schema": "ai/competency-dependencies.v1.schema.json",
+      "sha256": "3db2afba366001b6e923a565cb114bf163d23cb8f05254292c0b19ebb99e0b89"
+    }
+  },
   "extract-textbook": {
     "v1": {
       "agent": "CURRICULUM",

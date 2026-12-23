@@ -17,6 +17,10 @@ public final class FakeLlm {
         return r.outputSchemaJson() == null && r.content().stream().anyMatch(p -> p instanceof ContentPart.Image);
     }
 
+    public static boolean isDependencies(LlmProvider.Request r) {
+        return r.system().startsWith("You propose prerequisite links");
+    }
+
     public static boolean isProgram(LlmProvider.Request r) {
         return r.system().startsWith("You extract expected learning outcomes");
     }

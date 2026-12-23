@@ -258,6 +258,122 @@ class ContentPipelineIT {
                 .isEqualTo("DUPLICATE_DOCUMENT");
     }
 
+    /** D-118: prerequisite links are proposed after the outcomes, reviewed, and applied between applied outcomes. */
+    @Test
+    void prerequisiteLinksAreProposedReviewedAndApplied() throws Exception {
+        String unique = UUID.randomUUID().toString().substring(0, 6);
+        byte[] pdf = TestPdfs.pdf(List.of(
+                List.of("Навчальна програма " + unique, "Українська мова. 2 клас"),
+                List.of("Розділ 1. Читання", "[2 МОВ 2.1] розрізняє звуки і букви", "[2 МОВ 2.2] читає склади і слова"),
+                List.of("[2 МОВ 2.3] читає вголос короткі тексти")));
+        fake.respondWith(r -> {
+            if (FakeLlm.isDependencies(r)) return FakeLlmProvider.text("""
+                        {"dependencies":[
+                          {"competencyRef":"P2","prerequisiteRef":"P1","strength":"REQUIRED","rationale":"Склади читають за звуками.","confidence":0.95},
+                          {"competencyRef":"P3","prerequisiteRef":"P2","strength":"RECOMMENDED","rationale":"Текст читають словами.","confidence":0.9},
+                          {"competencyRef":"P1","prerequisiteRef":"P3","strength":"REQUIRED","rationale":"Замикає коло.","confidence":0.3}]}
+                        """);
+            if (!FakeLlm.isProgram(r)) return FakeLlmProvider.text("{}");
+            return FakeLlmProvider.text("{\"outcomes\":["
+                    + outcome("2 МОВ 2.1", "Читання", "розрізняє звуки і букви", 2, 2, "розрізняє звуки і букви", 0.95)
+                    + "," + outcome("2 МОВ 2.2", "Читання", "читає склади і слова", 2, 2, "читає склади і слова", 0.95)
+                    + ","
+                    + outcome(
+                            "2 МОВ 2.3",
+                            "Читання",
+                            "читає вголос короткі тексти",
+                            2,
+                            3,
+                            "читає вголос короткі тексти",
+                            0.95)
+                    + "]}");
+        });
+
+        var uploaded = upload(pdf, "PROGRAM", "Програма " + unique, "UKR_LANGUAGE", 2);
+        UUID versionId = UUID.fromString(uploaded.path("documentVersionId").asString());
+        awaitStatus(versionId, "EXTRACTED");
+
+        var call = fake.requests().stream().filter(FakeLlm::isDependencies).toList();
+        assertThat(call).hasSize(1);
+        assertThat(FakeLlm.allText(call.getFirst()))
+                .contains("<program_outcomes")
+                .contains("P1 [2 МОВ 2.1] (2 клас, Читання) розрізняє звуки і букви")
+                .contains("P3 [2 МОВ 2.3]");
+
+        JsonNode proposals = json(mvc.get().uri("/api/parent/document-versions/{id}/proposals", versionId));
+        List<JsonNode> links = new java.util.ArrayList<>();
+        proposals.forEach(p -> {
+            if ("COMPETENCY_DEPENDENCY".equals(p.path("type").asString())) links.add(p);
+        });
+        assertThat(links).as("the cyclic link is dropped").hasSize(2);
+        JsonNode first = links.getFirst();
+        JsonNode p1 = find(proposals, "/payload/code", "2 МОВ 2.1");
+        JsonNode p2 = find(proposals, "/payload/code", "2 МОВ 2.2");
+        JsonNode p3 = find(proposals, "/payload/code", "2 МОВ 2.3");
+        assertThat(first.at("/payload/competencyProposalId").asString())
+                .isEqualTo(p2.path("id").asString());
+        assertThat(first.at("/payload/prerequisiteProposalId").asString())
+                .isEqualTo(p1.path("id").asString());
+        assertThat(first.at("/payload/prerequisiteStatement").asString()).isEqualTo("розрізняє звуки і букви");
+        assertThat(first.at("/payload/strength").asString()).isEqualTo("REQUIRED");
+        assertThat(first.path("ordinal").asInt())
+                .isGreaterThan(p3.path("ordinal").asInt());
+
+        // a link is approved or rejected as proposed
+        assertThat(mvc.post()
+                        .uri("/api/parent/proposals/{id}/edit", first.path("id").asString())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(JSON.writeValueAsString(
+                                Map.of("version", first.path("version").asInt(), "payload", first.path("payload")))))
+                .hasStatus(HttpStatus.BAD_REQUEST)
+                .bodyJson()
+                .extractingPath("$.errors[0].code")
+                .isEqualTo("NOT_EDITABLE");
+
+        JsonNode bulk = json(mvc.post()
+                .uri("/api/parent/document-versions/{id}/proposals/bulk-approve", versionId)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"minConfidence\":0.9}"));
+        assertThat(bulk.path("approved").asInt()).isEqualTo(5);
+        // the parent drops the third outcome: its link cannot be applied
+        JsonNode p3now = find(
+                json(mvc.get().uri("/api/parent/document-versions/{id}/proposals", versionId)),
+                "/payload/code",
+                "2 МОВ 2.3");
+        assertThat(mvc.post()
+                        .uri(
+                                "/api/parent/proposals/{id}/reject",
+                                p3now.path("id").asString())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"version\":" + p3now.path("version").asInt() + "}"))
+                .hasStatusOk();
+
+        json(mvc.post().uri("/api/parent/document-versions/{id}/complete-review", versionId));
+        var edges = jdbc.sql("""
+                        SELECT c.statement AS dependent, p.statement AS prerequisite, d.strength, d.origin,
+                               d.approved_by_parent_id IS NOT NULL AS approved
+                        FROM curriculum.competency_dependency d
+                        JOIN curriculum.competency c ON c.id = d.competency_id
+                        JOIN curriculum.competency p ON p.id = d.prerequisite_id
+                        WHERE c.source_document_version_id = :v""").param("v", versionId).query().listOfRows();
+        assertThat(edges).hasSize(1);
+        assertThat(edges.getFirst())
+                .containsEntry("dependent", "читає склади і слова")
+                .containsEntry("prerequisite", "розрізняє звуки і букви")
+                .containsEntry("strength", "REQUIRED")
+                .containsEntry("origin", "AI_PROPOSED_APPROVED")
+                .containsEntry("approved", true);
+        JsonNode after = json(mvc.get().uri("/api/parent/document-versions/{id}/proposals", versionId));
+        assertThat(find(after, "/id", first.path("id").asString())
+                        .path("status")
+                        .asString())
+                .isEqualTo("APPLIED");
+        assertThat(find(after, "/id", links.get(1).path("id").asString())
+                        .path("status")
+                        .asString())
+                .isEqualTo("APPROVED");
+    }
+
     // ------------------------------------------------------------------ textbook → materials
     /** UATCHR-0043: a chunk that starts inside a section keeps it, and the model is told which headings are in force. */
     @Test
