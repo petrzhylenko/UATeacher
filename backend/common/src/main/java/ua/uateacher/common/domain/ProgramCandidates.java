@@ -49,7 +49,9 @@ public final class ProgramCandidates {
                 if (!issues.contains(AMBIGUOUS_GRADE)) issues.add(AMBIGUOUS_GRADE);
                 grade = gradeFrom == gradeTo ? gradeFrom : 0;
             }
-            String key = code.isEmpty() ? QuoteMatcher.normalize(text).toLowerCase(Locale.ROOT) : code;
+            // a program gives one expected-result code to several outcomes, so the code alone is no duplicate: the same
+            // outcome text for the same grade is (chunk overlaps, repeated tables)
+            String key = grade + "|" + duplicateKey(text);
             if (!seen.add(key) && !issues.contains(DUPLICATE)) issues.add(DUPLICATE);
             List<String> nodePath = new ArrayList<>();
             o.path("nodePath").forEach(n -> {
@@ -72,5 +74,14 @@ public final class ProgramCandidates {
                     invocationId));
         }
         return out;
+    }
+
+    /** Normalized, lower-case text without punctuation, for spotting the same outcome extracted twice. */
+    static String duplicateKey(String text) {
+        return QuoteMatcher.normalize(text)
+                .toLowerCase(Locale.ROOT)
+                .replaceAll("[\\p{P}\\p{S}&&[^']]+", " ")
+                .replaceAll("\\s+", " ")
+                .strip();
     }
 }

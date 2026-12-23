@@ -21,7 +21,7 @@ class CandidatesTest {
         var out = new ProgramCandidates(pages, 3, 3).from(JSON.readTree("""
                 {"outcomes":[
                   {"code":"3 МОВ 2.1","nodePath":["Читання"],"outcomeText":"читає вголос правильно і виразно","grade":3,"sourcePage":1,"sourceQuote":"читає вголос правильно","issues":[],"confidence":0.9},
-                  {"code":"3 МОВ 2.1","nodePath":["Читання"],"outcomeText":"читає вголос","grade":4,"sourcePage":9,"sourceQuote":"вигадана цитата","issues":[],"confidence":0.8},
+                  {"code":"3 МОВ 2.1","nodePath":["Читання"],"outcomeText":"Читає  вголос правильно і виразно","grade":4,"sourcePage":9,"sourceQuote":"вигадана цитата","issues":[],"confidence":0.8},
                   {"code":"","nodePath":[],"outcomeText":"   ","grade":3,"sourcePage":1,"sourceQuote":"","issues":[],"confidence":0.5}]}
                 """), List.of(1, 2), UUID.randomUUID());
         assertThat(out).hasSize(2);
@@ -33,6 +33,22 @@ class CandidatesTest {
                 .as("single-grade program fixes the grade")
                 .isEqualTo(3);
         assertThat(out.get(1).sourcePage()).isEqualTo(1);
+    }
+
+    /** A program code covers several outcomes: only the same text for the same grade is a duplicate (UATCHR-0042). */
+    @Test
+    void outcomesSharingAProgramCodeAreNotDuplicates() {
+        var out = new ProgramCandidates(pages, 3, 4).from(JSON.readTree("""
+                {"outcomes":[
+                  {"code":"3 МОВ 2.1","outcomeText":"читає вголос правильно і виразно","grade":3,"sourcePage":1,"sourceQuote":"читає вголос правильно","confidence":0.9},
+                  {"code":"3 МОВ 2.1","outcomeText":"розуміє прочитаний текст і відповідає на запитання до нього","grade":3,"sourcePage":2,"sourceQuote":"розуміє прочитаний текст","confidence":0.9},
+                  {"code":"","outcomeText":"читає вголос правильно і виразно","grade":4,"sourcePage":1,"sourceQuote":"читає вголос правильно","confidence":0.9},
+                  {"code":"3 МОВ 2.2","outcomeText":"читає вголос, правильно і виразно.","grade":3,"sourcePage":1,"sourceQuote":"читає вголос правильно","confidence":0.9}]}
+                """), List.of(1, 2), UUID.randomUUID());
+        assertThat(out)
+                .extracting(Candidate::issues)
+                .as("shared code, other text / same text, other grade / same text, other code")
+                .containsExactly(List.of(), List.of(), List.of(), List.of("DUPLICATE"));
     }
 
     @Test
